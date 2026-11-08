@@ -1,0 +1,28 @@
+[project]
+name = "tech-challenge-intention-purchasing"
+version = "0.1.0"
+description = "Sistema preditivo de analise de comportamento de cliente para compras de produtos dentro de um e-commerce"
+authors = [
+    {name = "Gustavo de Almeida Pacheco",email = "gustavoapacheco@yahoo.com.br"}
+]
+license = "MIT License"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pandas (>=3.1.1,<4.0.0)",
+    "scikit-learn (>=1.9.1,<2.0.0)",
+    "numpy (>=2.5.4,<3.0.0)",
+    "mlflow (>=3.18.0,<4.0.0)",
+    "dvc (>=3.67.1,<4.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "flake8 (>=7.5.0,<8.0.0)"
+]
