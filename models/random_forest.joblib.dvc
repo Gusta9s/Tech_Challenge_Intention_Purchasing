@@ -1,0 +1,5 @@
+outs:
+- md5: 6a130f540fa9b7879f58eaa654cab232
+  size: 5403010
+  hash: md5
+  path: random_forest.joblib
