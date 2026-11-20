@@ -70,14 +70,30 @@ class Config:
         Semente de aleatoriedade.
     models_dir : str
         Diretorio onde o modelo e salvo.
-    model_file_name : str
-        Nome do arquivo do modelo.
-    n_estimators : int
+    model_file_extension : str
+        Extensao dos arquivos de modelo (sem o ponto).
+    algoritmo : str
+        Algoritmo do modelo: random_forest, gradient_boosting ou ada_boost.
+    rf_n_estimators : int
         Numero de arvores da Random Forest.
-    max_depth : int
-        Profundidade maxima das arvores.
-    class_weight : str
-        Estrategia de balanceamento de classes.
+    rf_max_depth : int
+        Profundidade maxima das arvores da Random Forest.
+    rf_class_weight : str
+        Estrategia de balanceamento de classes da Random Forest.
+    gb_n_estimators : int
+        Numero de estagios do Gradient Boosting.
+    gb_learning_rate : float
+        Taxa de aprendizado do Gradient Boosting.
+    gb_max_depth : int
+        Profundidade maxima das arvores do Gradient Boosting.
+    gb_subsample : float
+        Fracao de amostras usada em cada estagio do Gradient Boosting.
+    ada_n_estimators : int
+        Numero de estimadores do AdaBoost.
+    ada_learning_rate : float
+        Taxa de aprendizado do AdaBoost.
+    ada_max_depth : int
+        Profundidade da arvore base do AdaBoost.
     test_size : float
         Proporcao do conjunto de teste.
     limiar : float
@@ -104,10 +120,18 @@ class Config:
 
     random_seed: int
     models_dir: str
-    model_file_name: str
-    n_estimators: int
-    max_depth: int
-    class_weight: str
+    model_file_extension: str
+    algoritmo: str
+    rf_n_estimators: int
+    rf_max_depth: int
+    rf_class_weight: str
+    gb_n_estimators: int
+    gb_learning_rate: float
+    gb_max_depth: int
+    gb_subsample: float
+    ada_n_estimators: int
+    ada_learning_rate: float
+    ada_max_depth: int
     test_size: float
     limiar: float
     target: str
@@ -141,9 +165,24 @@ class Config:
         )
 
     @property
-    def model_path(self) -> str:
-        """Caminho completo do arquivo do modelo treinado."""
-        return os.path.join(self.models_dir, self.model_file_name)
+    def model_dir(self) -> str:
+        """Subdiretorio do volume com as versoes do algoritmo escolhido."""
+        return os.path.join(self.models_dir, self.algoritmo)
+
+    @property
+    def model_file_name(self) -> str:
+        """Nome base dos arquivos de modelo do algoritmo escolhido."""
+        return f"{self.algoritmo}.{self.model_file_extension}"
+
+    @property
+    def mlflow_experiment(self) -> str:
+        """Experimento do MLflow do algoritmo escolhido."""
+        return f"{self.mlflow_experiment_name}-{self.algoritmo}"
+
+    @property
+    def mlflow_registered_model(self) -> str:
+        """Modelo registrado no MLflow para o algoritmo escolhido."""
+        return f"{self.mlflow_registered_model_name}-{self.algoritmo}"
 
     @property
     def raw_file_path(self) -> str:
