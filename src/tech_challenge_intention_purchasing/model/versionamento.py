@@ -1,0 +1,121 @@
+import os
+import re
+
+
+class VersionadorModelo:
+    """
+    Gera caminhos versionados para o modelo, sem sobrescrever os anteriores.
+
+    Os arquivos seguem o padrao "<nome>_v<N>.<extensao>" (ex.:
+    random_forest_v1.joblib). A proxima versao e a maior encontrada no
+    diretorio mais um.
+
+    Parameters
+    ----------
+    diretorio : str
+        Diretorio onde os modelos sao guardados.
+    nome_arquivo : str
+        Nome base do modelo (ex.: random_forest.joblib).
+    """
+
+    def __init__(self, diretorio: str, nome_arquivo: str) -> None:
+        self._diretorio = diretorio
+        self._nome, self._extensao = os.path.splitext(nome_arquivo)
+        self._padrao = re.compile(
+            rf"^{re.escape(self._nome)}_v(\d+){re.escape(self._extensao)}$"
+        )
+
+    def _versoes_existentes(self) -> list[int]:
+        """
+        Lista as versoes ja salvas no diretorio.
+
+        Returns
+        -------
+        list of int
+            Numeros de versao encontrados (vazio se nao houver nenhuma).
+        """
+        if not os.path.isdir(self._diretorio):
+            return []
+        correspondencias = (
+            self._padrao.match(arquivo)
+            for arquivo in os.listdir(self._diretorio)
+        )
+        return [int(m.group(1)) for m in correspondencias if m]
+
+    def _caminho(self, versao: int) -> str:
+        """
+        Monta o caminho do arquivo de uma versao.
+
+        Parameters
+        ----------
+        versao : int
+            Numero da versao.
+
+        Returns
+        -------
+        str
+            Caminho completo do arquivo dessa versao.
+        """
+        return os.path.join(
+            self._diretorio, f"{self._nome}_v{versao}{self._extensao}"
+        )
+
+    def versao_de(self, caminho: str) -> int:
+        """
+        Extrai o numero da versao do nome de um arquivo de modelo.
+
+        Parameters
+        ----------
+        caminho : str
+            Caminho de um arquivo no padrao "<nome>_v<N>.<extensao>".
+
+        Returns
+        -------
+        int
+            Numero da versao do arquivo.
+
+        Raises
+        ------
+        ValueError
+            Se o nome do arquivo nao seguir o padrao de versao.
+        """
+        correspondencia = self._padrao.match(os.path.basename(caminho))
+        if correspondencia is None:
+            raise ValueError(f"'{caminho}' nao e um modelo versionado.")
+        return int(correspondencia.group(1))
+
+    def caminho_mais_recente(self) -> str | None:
+        """
+        Retorna o caminho da versao mais recente.
+
+        Returns
+        -------
+        str or None
+            Caminho da maior versao, ou None se nao houver modelo salvo.
+        """
+        versoes = self._versoes_existentes()
+        return self._caminho(max(versoes)) if versoes else None
+
+    def reservar_proxima_versao(self) -> str:
+        """
+        Reserva o arquivo da proxima versao e retorna o seu caminho.
+
+        O arquivo e criado de forma exclusiva (nunca sobrescreve um
+        existente), entao duas execucoes simultaneas nao disputam a
+        mesma versao.
+
+        Returns
+        -------
+        str
+            Caminho do arquivo reservado para a nova versao.
+        """
+        os.makedirs(self._diretorio, exist_ok=True)
+        versao = max(self._versoes_existentes(), default=0) + 1
+        while True:
+            caminho = self._caminho(versao)
+            try:
+                os.close(os.open(caminho, os.O_CREAT | os.O_EXCL))
+            except FileExistsError:
+                versao += 1
+                continue
+            return caminho

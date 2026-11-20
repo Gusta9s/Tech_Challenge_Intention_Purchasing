@@ -1,3 +1,7 @@
-# Add patterns of files dvc should ignore, which could improve
-# the performance. Learn more at
-# https://dvc.org/doc/user-guide/dvcignore
+# O DVC versiona apenas os dados processados (data/processed).
+# Ignora tudo, exceto o caminho data/processed.
+/*
+!/data
+/data/*
+!/data/processed
+!/data/processed.dvc

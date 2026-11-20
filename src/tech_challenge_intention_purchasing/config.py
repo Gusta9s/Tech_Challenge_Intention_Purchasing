@@ -94,6 +94,12 @@ class Config:
         Nome do CSV de dados brutos.
     log_level : str
         Nivel de log.
+    mlflow_tracking_uri : str
+        Endereco do servidor de tracking do MLflow.
+    mlflow_experiment_name : str
+        Nome do experimento no MLflow.
+    mlflow_registered_model_name : str
+        Nome do modelo no Model Registry do MLflow.
     """
 
     random_seed: int
@@ -110,6 +116,9 @@ class Config:
     data_raw_dir: str
     raw_file_name: str
     log_level: str
+    mlflow_tracking_uri: str
+    mlflow_experiment_name: str
+    mlflow_registered_model_name: str
 
     @classmethod
     def from_env(cls) -> Config:
