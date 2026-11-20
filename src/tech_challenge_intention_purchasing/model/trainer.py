@@ -3,9 +3,11 @@ import os
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 
+from tech_challenge_intention_purchasing.model.algoritmos import (
+    EstrategiaAlgoritmo,
+)
 from tech_challenge_intention_purchasing.preprocessing.preprocessor import (
     Preprocessador,
 )
@@ -13,35 +15,23 @@ from tech_challenge_intention_purchasing.preprocessing.preprocessor import (
 
 class Treinador:
     """
-    Monta, treina e salva o Pipeline (pre-processador + Random Forest).
+    Monta, treina e salva o Pipeline (pre-processador + algoritmo).
 
     Parameters
     ----------
     preprocessador : Preprocessador
         Responsavel por criar o ColumnTransformer do Pipeline.
-    n_estimators : int
-        Numero de arvores da Random Forest.
-    max_depth : int
-        Profundidade maxima de cada arvore.
-    class_weight : str
-        Estrategia de balanceamento de classes.
-    random_state : int
-        Semente para reproducibilidade.
+    estrategia : EstrategiaAlgoritmo
+        Estrategia que cria o algoritmo de classificacao do Pipeline.
     """
 
     def __init__(
         self,
         preprocessador: Preprocessador,
-        n_estimators: int,
-        max_depth: int,
-        class_weight: str,
-        random_state: int,
+        estrategia: EstrategiaAlgoritmo,
     ) -> None:
         self._preprocessador = preprocessador
-        self._n_estimators = n_estimators
-        self._max_depth = max_depth
-        self._class_weight = class_weight
-        self._random_state = random_state
+        self._estrategia = estrategia
         self._pipeline: Pipeline | None = None
 
     def _criar_pipeline(self) -> Pipeline:
@@ -51,22 +41,15 @@ class Treinador:
         Returns
         -------
         Pipeline
-            Pre-processador seguido da Random Forest.
+            Pre-processador seguido do algoritmo escolhido.
         """
-        floresta = RandomForestClassifier(
-            n_estimators=self._n_estimators,
-            max_depth=self._max_depth,
-            class_weight=self._class_weight,
-            random_state=self._random_state,
-        )
-
         return Pipeline(
             [
                 (
                     "preprocessador",
                     self._preprocessador.criar_preprocessador(),
                 ),
-                ("modelo", floresta),
+                ("modelo", self._estrategia.criar()),
             ]
         )
 

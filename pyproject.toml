@@ -1,6 +1,6 @@
 [project]
 name = "tech-challenge-intention-purchasing"
-version = "0.1.1"
+version = "0.1.2"
 description = "Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 authors = [
     {name = "Gustavo de Almeida Pacheco",email = "gustavoapacheco@yahoo.com.br"}

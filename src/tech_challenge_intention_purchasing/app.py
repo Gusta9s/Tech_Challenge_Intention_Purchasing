@@ -11,6 +11,9 @@ from tech_challenge_intention_purchasing.extract_data.data_loader import (
 from tech_challenge_intention_purchasing.metrics.evaluator import (
     AvaliadorModelo,
 )
+from tech_challenge_intention_purchasing.model.algoritmos import (
+    criar_estrategia,
+)
 from tech_challenge_intention_purchasing.model.registrador import (
     RegistradorMlflow,
 )
@@ -46,21 +49,16 @@ class PipelineTreinamento:
             config.colunas_categoricas,
             config.colunas_booleanas,
         )
-        self._treinador = Treinador(
-            self._preprocessador,
-            config.n_estimators,
-            config.max_depth,
-            config.class_weight,
-            config.random_seed,
-        )
+        self._estrategia = criar_estrategia(config)
+        self._treinador = Treinador(self._preprocessador, self._estrategia)
         self._avaliador = AvaliadorModelo(config.limiar)
         self._versionador = VersionadorModelo(
-            config.models_dir, config.model_file_name
+            config.model_dir, config.model_file_name
         )
         self._registrador = RegistradorMlflow(
             config.mlflow_tracking_uri,
-            config.mlflow_experiment_name,
-            config.mlflow_registered_model_name,
+            config.mlflow_experiment,
+            config.mlflow_registered_model,
         )
 
     def executar(self) -> dict[str, float]:
@@ -72,6 +70,17 @@ class PipelineTreinamento:
         dict of str to float
             Metricas calculadas no conjunto de teste.
         """
+        logger.info(
+            "Algoritmo selecionado: %s | hiperparametros: %s",
+            self._config.algoritmo,
+            self._estrategia.hiperparametros(),
+        )
+        logger.info(
+            "Volume: %s | MLflow: experimento '%s', modelo '%s'",
+            self._config.model_dir,
+            self._config.mlflow_experiment,
+            self._config.mlflow_registered_model,
+        )
         dados = self._carregar_dados()
         features, alvo = self._preprocessador.separar_features_target(dados)
         features_treino, features_teste, alvo_treino, alvo_teste = (
@@ -210,7 +219,12 @@ class PipelineTreinamento:
         caminho = self._versionador.reservar_proxima_versao()
         self._treinador.salvar(caminho)
         versao_volume = self._versionador.versao_de(caminho)
-        logger.info("Modelo salvo no volume em %s", caminho)
+        logger.info(
+            "Modelo '%s' v%d salvo no volume em %s",
+            self._config.algoritmo,
+            versao_volume,
+            caminho,
+        )
 
         versao_mlflow = self._registrador.registrar(
             pipeline,
@@ -220,24 +234,24 @@ class PipelineTreinamento:
             versao_volume,
         )
         logger.info(
-            "Modelo registrado no MLflow '%s' versao %s",
-            self._config.mlflow_registered_model_name,
+            "Modelo registrado no MLflow '%s' (experimento '%s') versao %s",
+            self._config.mlflow_registered_model,
+            self._config.mlflow_experiment,
             versao_mlflow,
         )
 
     def _parametros_treino(self) -> dict[str, str | int | float]:
         """
-        Reune os hiperparametros do treino para registrar no MLflow.
+        Reune os parametros do treino para registrar no MLflow.
 
         Returns
         -------
         dict of str to str or int or float
-            Hiperparametros e configuracoes usados no treino.
+            Algoritmo, hiperparametros e configuracoes usados no treino.
         """
         return {
-            "n_estimators": self._config.n_estimators,
-            "max_depth": self._config.max_depth,
-            "class_weight": self._config.class_weight,
+            "algoritmo": self._config.algoritmo,
+            **self._estrategia.hiperparametros(),
             "random_seed": self._config.random_seed,
             "test_size": self._config.test_size,
             "limiar": self._config.limiar,
