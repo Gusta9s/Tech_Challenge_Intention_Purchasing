@@ -1,12 +1,13 @@
 [project]
 name = "tech-challenge-intention-purchasing"
-version = "0.1.0"
-description = "Sistema preditivo de analise de comportamento de cliente para compras de produtos dentro de um e-commerce"
+version = "0.1.1"
+description = "Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 authors = [
     {name = "Gustavo de Almeida Pacheco",email = "gustavoapacheco@yahoo.com.br"}
 ]
-license = "MIT License"
+license = "MIT"
 readme = "README.md"
+packages = [{include = "tech_challenge_intention_purchasing", from = "src"}]
 requires-python = ">=3.14"
 dependencies = [
     "pandas (>=3.1.1,<4.0.0)",
@@ -25,7 +26,12 @@ build-backend = "poetry.core.masonry.api"
 [dependency-groups]
 dev = [
     "pytest (>=9.2.0,<10.0.0)",
-    "flake8 (>=7.5.0,<8.0.0)"
+    "flake8 (>=7.5.0,<8.0.0)",
+    "black (>=26.10.1,<27.0.0)",
+    "flake8-docstrings (>=1.7.0,<2.0.0)",
+    "pep8-naming (>=0.15.1,<0.16.0)",
+    "flake8-annotations (>=3.3.1,<4.0.0)",
+    "flake8-functions (>=0.1.0,<0.2.0)"
 ]
 
 [tool.ruff]

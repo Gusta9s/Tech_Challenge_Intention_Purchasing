@@ -1,0 +1,28 @@
+# Ignora tudo por padrao e libera so o necessario para treinar (allowlist)
+*
+
+# Metadados de dependencias
+!pyproject.toml
+!poetry.lock
+!README.md
+
+# Codigo-fonte
+!src/
+!src/**
+
+# Dados brutos usados no treino e diretorio do modelo
+!data/raw/
+!data/raw/*.csv
+!models/
+
+# Lixo que pode estar dentro dos diretorios liberados
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.pytest_cache
+**/.ipynb_checkpoints
+**/.gitkeep
+models/*.joblib
+models/*.dvc
+.env
+.env.*

@@ -1,0 +1,112 @@
+name: tech-challenge-intention-purchasing
+
+# Nenhum valor sensivel a ambiente fica escrito aqui: portas, URLs, caminhos,
+# limites de recursos e tempos de healthcheck vem do .env do host (veja o
+# .env.example). A sintaxe ${VAR:?msg} faz o compose falhar com uma mensagem
+# clara se a variavel nao estiver definida, em vez de assumir um padrao.
+
+# Ancora reutilizada: mesma imagem e mesmo endurecimento nos dois servicos.
+x-base: &base
+  image: ${PROJECT_NAME:?defina PROJECT_NAME no .env}:${PROJECT_VERSION:?defina PROJECT_VERSION no .env}
+  build:
+    context: .
+    dockerfile: Dockerfile
+    target: runtime
+    args:
+      PROJECT_NAME: ${PROJECT_NAME}
+      PROJECT_VERSION: ${PROJECT_VERSION}
+  # Variaveis lidas do .env do host (nao ficam na imagem). Tambem alimentam
+  # a interpolacao ${...} deste arquivo.
+  env_file:
+    - path: .env
+      required: true
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=${TMPFS_SIZE:?defina TMPFS_SIZE no .env}
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # Servidor MLflow: backend (SQLite) e artefatos no volume mlflow-data.
+  # Fica ativo em primeiro plano mesmo depois que o batch termina, para
+  # observabilidade (UI em http://${MLFLOW_HOST}:${MLFLOW_PORT}).
+  mlflow:
+    <<: *base
+    # Os valores abaixo sobrescrevem as variaveis MLFLOW_HOST e MLFLOW_PORT do
+    # .env, que no host significam "onde publicar" e aqui "onde escutar".
+    entrypoint:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=${MLFLOW_PORT:?defina MLFLOW_PORT no .env}
+      - --workers=${MLFLOW_WORKERS:?defina MLFLOW_WORKERS no .env}
+      - --backend-store-uri=sqlite:///${MLFLOW_DATA_DIR:?defina MLFLOW_DATA_DIR no .env}/mlflow.db
+      - --artifacts-destination=${MLFLOW_DATA_DIR}/artifacts
+      - --allowed-hosts=mlflow:${MLFLOW_PORT},localhost:${MLFLOW_PORT},127.0.0.1:${MLFLOW_PORT}
+    restart: unless-stopped
+    # Publicada so no endereco do host definido no .env.
+    ports:
+      - "${MLFLOW_HOST:?defina MLFLOW_HOST no .env}:${MLFLOW_PORT}:${MLFLOW_PORT}"
+    networks:
+      - rede-mlops
+    # MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false vem do .env (o executor de jobs
+    # nao e usado e ocupa ~1,2 GB de memoria).
+    volumes:
+      - mlflow-data:${MLFLOW_DATA_DIR}
+    deploy:
+      resources:
+        limits:
+          cpus: ${MLFLOW_CPUS:?defina MLFLOW_CPUS no .env}
+          memory: ${MLFLOW_MEMORY:?defina MLFLOW_MEMORY no .env}
+          pids: ${MLFLOW_PIDS:?defina MLFLOW_PIDS no .env}
+    # Saudavel somente quando o servidor ja responde. O 127.0.0.1 e o loopback
+    # do proprio container (o healthcheck roda dentro dele).
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://${MLFLOW_HOST}:${MLFLOW_PORT}${MLFLOW_HEALTH_PATH:?defina MLFLOW_HEALTH_PATH no .env}")
+      interval: ${MLFLOW_HEALTHCHECK_INTERVAL:?defina MLFLOW_HEALTHCHECK_INTERVAL no .env}
+      timeout: ${MLFLOW_HEALTHCHECK_TIMEOUT:?defina MLFLOW_HEALTHCHECK_TIMEOUT no .env}
+      retries: ${MLFLOW_HEALTHCHECK_RETRIES:?defina MLFLOW_HEALTHCHECK_RETRIES no .env}
+      start_period: ${MLFLOW_HEALTHCHECK_START_PERIOD:?defina MLFLOW_HEALTHCHECK_START_PERIOD no .env}
+
+  treinamento:
+    <<: *base
+    networks:
+      - rede-mlops
+    # Dentro da rede do compose o MLflow e acessado pelo nome do servico
+    # (o 127.0.0.1 do .env aponta para o proprio container).
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:${MLFLOW_PORT}
+    # So treina depois que o MLflow estiver saudavel.
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: "no"
+    # Batch: roda uma unica vez por `up` (restart "no"): treina, salva uma
+    # nova versao no volume, registra no MLflow e encerra. O servico mlflow
+    # continua no ar.
+    volumes:
+      - modelos:/app/${MODELS_DIR:?defina MODELS_DIR no .env}
+    deploy:
+      resources:
+        limits:
+          cpus: ${TREINAMENTO_CPUS:?defina TREINAMENTO_CPUS no .env}
+          memory: ${TREINAMENTO_MEMORY:?defina TREINAMENTO_MEMORY no .env}
+          pids: ${TREINAMENTO_PIDS:?defina TREINAMENTO_PIDS no .env}
+
+networks:
+  # Rede dedicada: o treinamento acessa o MLflow por http://mlflow:<porta>.
+  rede-mlops:
+    driver: bridge
+
+volumes:
+  # random_forest_v1.joblib, v2, ... (herda o dono 10001 de /app/models)
+  modelos:
+  # Backend e artefatos do MLflow (herda o dono 10001 de /app/mlflow-data)
+  mlflow-data:
