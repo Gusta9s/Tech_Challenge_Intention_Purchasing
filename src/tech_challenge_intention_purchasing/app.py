@@ -11,7 +11,13 @@ from tech_challenge_intention_purchasing.extract_data.data_loader import (
 from tech_challenge_intention_purchasing.metrics.evaluator import (
     AvaliadorModelo,
 )
+from tech_challenge_intention_purchasing.model.registrador import (
+    RegistradorMlflow,
+)
 from tech_challenge_intention_purchasing.model.trainer import Treinador
+from tech_challenge_intention_purchasing.model.versionamento import (
+    VersionadorModelo,
+)
 from tech_challenge_intention_purchasing.preprocessing.preprocessor import (
     Preprocessador,
 )
@@ -48,6 +54,14 @@ class PipelineTreinamento:
             config.random_seed,
         )
         self._avaliador = AvaliadorModelo(config.limiar)
+        self._versionador = VersionadorModelo(
+            config.models_dir, config.model_file_name
+        )
+        self._registrador = RegistradorMlflow(
+            config.mlflow_tracking_uri,
+            config.mlflow_experiment_name,
+            config.mlflow_registered_model_name,
+        )
 
     def executar(self) -> dict[str, float]:
         """
@@ -68,7 +82,7 @@ class PipelineTreinamento:
         metricas = self._avaliar(features_teste, alvo_teste)
         self._registrar_importancia(pipeline)
 
-        self._salvar()
+        self._salvar(pipeline, metricas)
         return metricas
 
     def _carregar_dados(self) -> pd.DataFrame:
@@ -179,10 +193,55 @@ class PipelineTreinamento:
         importancia = AvaliadorModelo.importancia_features(pipeline)
         logger.info("Top 10 features:\n%s", importancia.head(10).to_string())
 
-    def _salvar(self) -> None:
-        """Salva o Pipeline treinado no caminho definido na Config."""
-        self._treinador.salvar(self._config.model_path)
-        logger.info("Modelo salvo em %s", self._config.model_path)
+    def _salvar(self, pipeline: Pipeline, metricas: dict[str, float]) -> None:
+        """
+        Salva uma nova versao no volume e a registra no MLflow.
+
+        A versao do arquivo e a maior ja existente no volume mais um; o
+        arquivo nunca sobrescreve uma versao anterior.
+
+        Parameters
+        ----------
+        pipeline : Pipeline
+            Pipeline ja treinado.
+        metricas : dict of str to float
+            Metricas calculadas no conjunto de teste.
+        """
+        caminho = self._versionador.reservar_proxima_versao()
+        self._treinador.salvar(caminho)
+        versao_volume = self._versionador.versao_de(caminho)
+        logger.info("Modelo salvo no volume em %s", caminho)
+
+        versao_mlflow = self._registrador.registrar(
+            pipeline,
+            self._parametros_treino(),
+            metricas,
+            caminho,
+            versao_volume,
+        )
+        logger.info(
+            "Modelo registrado no MLflow '%s' versao %s",
+            self._config.mlflow_registered_model_name,
+            versao_mlflow,
+        )
+
+    def _parametros_treino(self) -> dict[str, str | int | float]:
+        """
+        Reune os hiperparametros do treino para registrar no MLflow.
+
+        Returns
+        -------
+        dict of str to str or int or float
+            Hiperparametros e configuracoes usados no treino.
+        """
+        return {
+            "n_estimators": self._config.n_estimators,
+            "max_depth": self._config.max_depth,
+            "class_weight": self._config.class_weight,
+            "random_seed": self._config.random_seed,
+            "test_size": self._config.test_size,
+            "limiar": self._config.limiar,
+        }
 
 
 def main() -> None:

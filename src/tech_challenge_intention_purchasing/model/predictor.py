@@ -1,40 +1,51 @@
-import os
-
 import joblib
 import pandas as pd
 
 from tech_challenge_intention_purchasing.metrics.evaluator import (
     aplicar_limiar,
 )
+from tech_challenge_intention_purchasing.model.versionamento import (
+    VersionadorModelo,
+)
 
 
 class Preditor:
     """
-    Carrega o Pipeline salvo e preve a intencao de compra de novas sessoes.
+    Carrega a versao mais recente do modelo e preve a intencao de compra.
+
+    Usa apenas a versao mais recente do Pipeline salvo para prever novas
+    sessoes.
 
     Parameters
     ----------
-    caminho_modelo : str
-        Caminho do arquivo do Pipeline treinado.
+    versionador : VersionadorModelo
+        Localiza as versoes salvas do modelo; so a mais recente e usada.
     limiar : float
         Limiar de decisao para classificar uma sessao como compradora.
 
     Raises
     ------
     FileNotFoundError
-        Se o arquivo do modelo nao existir.
+        Se nao houver nenhuma versao do modelo salva.
     """
 
-    def __init__(self, caminho_modelo: str, limiar: float) -> None:
-        if not os.path.exists(caminho_modelo):
+    def __init__(self, versionador: VersionadorModelo, limiar: float) -> None:
+        caminho_modelo = versionador.caminho_mais_recente()
+        if caminho_modelo is None:
             raise FileNotFoundError(
-                f"Modelo não encontrado em '{caminho_modelo}'. "
+                "Nenhuma versao do modelo encontrada. "
                 "Rode 'python -m tech_challenge_intention_purchasing.app' "
                 "para treinar o modelo."
             )
 
+        self._caminho_modelo = caminho_modelo
         self._pipeline = joblib.load(caminho_modelo)
         self._limiar = limiar
+
+    @property
+    def caminho_modelo(self) -> str:
+        """Caminho do arquivo da versao do modelo carregada."""
+        return self._caminho_modelo
 
     def prever(self, sessoes: pd.DataFrame) -> pd.DataFrame:
         """
