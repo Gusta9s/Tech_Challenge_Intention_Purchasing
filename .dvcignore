@@ -1,7 +1,6 @@
-# O DVC versiona apenas os dados processados (data/processed).
-# Ignora tudo, exceto o caminho data/processed.
-/*
-!/data
-/data/*
-!/data/processed
-!/data/processed.dvc
+# Arquivos que o DVC nao precisa inspecionar (apenas desempenho).
+# O que e versionado e definido por `dvc add` e pelos `outs` do dvc.yaml.
+__pycache__/
+*.pyc
+.venv/
+mlruns/
