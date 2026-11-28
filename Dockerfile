@@ -14,6 +14,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     POETRY_CACHE_DIR=/tmp/cache/poetry \
     POETRY_VIRTUALENVS_IN_PROJECT=true \
     POETRY_NO_INTERACTION=1 \
+    USER=batch \
     PATH="/tmp/poetry-venv/bin:$PATH"
 
 USER 10001:10001
@@ -33,7 +34,18 @@ RUN --mount=type=cache,target=/tmp/cache/pip,uid=10001,gid=10001 \
     && rm -rf /tmp/poetry-venv /tmp/tmp* /tmp/*.log \
               /app/pyproject.toml /app/poetry.lock /app/README.md
 
-RUN mkdir /app/mlflow-data
+RUN mkdir /app/mlflow-data /app/reports \
+    && mkdir -p /app/data/processed
+
+# Repositorio DVC sem git (--no-scm); o cache do DVC fica em /tmp (tmpfs).
+RUN .venv/bin/dvc init --no-scm \
+    && .venv/bin/dvc config core.analytics false \
+    && .venv/bin/dvc config core.check_update false \
+    && .venv/bin/dvc config cache.dir /tmp/dvc-cache \
+    && mkdir /tmp/dvc-stage \
+    && mv .dvc /tmp/dvc-stage/.dvc \
+    && mv /tmp/dvc-stage/.dvc/tmp /tmp/dvc-stage/dvc-tmp \
+    && printf "schema: '2.0'\n" > /tmp/dvc-stage/dvc.lock
 
 # ---------------------------------------------------------------------------
 # Estagio 2 - runtime: imagem final enxuta, sem poetry/pip de build.
@@ -50,7 +62,7 @@ LABEL org.opencontainers.image.title="${PROJECT_NAME}" \
       org.opencontainers.image.version="${PROJECT_VERSION}" \
       org.opencontainers.image.description="${PROJECT_DESCRIPTION}" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.authors="Gustavo de Almeida Pacheco"
+      org.opencontainers.image.authors="Gustavo de Almeida Pacheco, Joao Victor Menezes"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -61,13 +73,26 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH" \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1
+    MKL_NUM_THREADS=1 \
+    DVC_NO_ANALYTICS=1 \
+    DVC_SITE_CACHE_DIR=/tmp/dvc-site \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 WORKDIR /app
+
+# Privilegios minimos: /app e tudo nele pertencem ao root (somente leitura).
+# O usuario 10001 so e dono do que o app/dvc precisa gravar: .dvc/tmp,
+# dvc.lock, reports, models, data/processed e mlflow-data.
+COPY --from=builder --chown=0:0 --chmod=a=rX /tmp/dvc-stage/.dvc /app/.dvc
+COPY --from=builder --chown=10001:10001 /tmp/dvc-stage/dvc-tmp /app/.dvc/tmp
+COPY --from=builder --chown=10001:10001 /tmp/dvc-stage/dvc.lock /app/dvc.lock
+COPY --from=builder --chown=10001:10001 /app/reports /app/reports
 
 COPY --from=builder --chown=0:0 --chmod=a=rX /app/.venv /app/.venv
 
 COPY --from=builder --chown=10001:10001 /app/mlflow-data /app/mlflow-data
+
+COPY --from=builder --chown=10001:10001 /app/data/processed /app/data/processed
 
 COPY --chown=0:0 --chmod=a=rX data/raw/ ./data/raw/
 
@@ -75,7 +100,17 @@ COPY --chown=10001:10001 models/ ./models/
 
 COPY --chown=0:0 --chmod=a=rX src/ ./src/
 
+# Hash do commit Git do codigo na imagem: o container nao tem .git, entao o
+# MLflow registra este valor (tag mlflow.source.git.commit) em cada run.
+# Declarado depois dos COPY de codigo para nao invalidar as camadas acima.
+ARG GIT_COMMIT=desconhecido
+ENV GIT_COMMIT=${GIT_COMMIT}
+
+# Pipeline: unica porta de entrada do container (chama o app.py por etapa)
+COPY --chown=0:0 --chmod=a=rX dvc.yaml ./dvc.yaml
+
 USER 10001:10001
 
 
-ENTRYPOINT ["python", "-m", "tech_challenge_intention_purchasing.app"]
+# O container so depende do dvc.yaml: `dvc repro` executa os estagios.
+ENTRYPOINT ["dvc", "repro"]

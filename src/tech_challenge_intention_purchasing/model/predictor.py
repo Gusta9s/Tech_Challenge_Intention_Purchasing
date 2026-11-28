@@ -5,7 +5,7 @@ from tech_challenge_intention_purchasing.metrics.evaluator import (
     aplicar_limiar,
 )
 from tech_challenge_intention_purchasing.model.versionamento import (
-    VersionadorModelo,
+    VersionadorArquivo,
 )
 
 
@@ -18,7 +18,7 @@ class Preditor:
 
     Parameters
     ----------
-    versionador : VersionadorModelo
+    versionador : VersionadorArquivo
         Localiza as versoes salvas do modelo; so a mais recente e usada.
     limiar : float
         Limiar de decisao para classificar uma sessao como compradora.
@@ -29,7 +29,7 @@ class Preditor:
         Se nao houver nenhuma versao do modelo salva.
     """
 
-    def __init__(self, versionador: VersionadorModelo, limiar: float) -> None:
+    def __init__(self, versionador: VersionadorArquivo, limiar: float) -> None:
         caminho_modelo = versionador.caminho_mais_recente()
         if caminho_modelo is None:
             raise FileNotFoundError(

@@ -67,6 +67,34 @@ class Preprocessador:
         alvo = dados[self._target].astype(int)
         return features, alvo
 
+    def gerar_dataset_processado(
+        self, features: pd.DataFrame, alvo: pd.Series
+    ) -> pd.DataFrame:
+        """
+        Gera o dataset final, depois de todo o pre-processamento.
+
+        Aplica o ColumnTransformer nas features e anexa o target, no estado
+        em que os dados chegam ao algoritmo.
+
+        Parameters
+        ----------
+        features : pd.DataFrame
+            Features sem o target.
+        alvo : pd.Series
+            Target convertido para inteiro.
+
+        Returns
+        -------
+        pd.DataFrame
+            Features processadas com a coluna alvo no final.
+        """
+        transformador = self.criar_preprocessador()
+        transformador.set_params(categoricas__sparse_output=False)
+        transformador.set_output(transform="pandas")
+        processado = transformador.fit_transform(features)
+        processado[self._target] = alvo
+        return processado
+
     def _transformador_categorico(self) -> tuple:
         """
         Monta a etapa de codificacao one-hot das colunas categoricas.

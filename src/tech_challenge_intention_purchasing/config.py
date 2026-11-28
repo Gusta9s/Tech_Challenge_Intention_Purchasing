@@ -110,12 +110,28 @@ class Config:
         Nome do CSV de dados brutos.
     log_level : str
         Nivel de log.
+    data_processed_dir : str
+        Diretorio dos datasets processados (versionados).
+    processed_file_name : str
+        Nome base do dataset processado (recebe o sufixo _v<N>).
+    metrics_file : str
+        Arquivo JSON com as metricas do ultimo treino (metrica do DVC).
     mlflow_tracking_uri : str
         Endereco do servidor de tracking do MLflow.
     mlflow_experiment_name : str
         Nome do experimento no MLflow.
     mlflow_registered_model_name : str
         Nome do modelo no Model Registry do MLflow.
+    project_version : str
+        Versao do projeto, registrada em cada run.
+    environment : str
+        Ambiente de execucao (development, production...).
+    team : tuple of str
+        Integrantes da equipe, registrados como autores de cada run.
+    model_stage : str
+        Estagio atual do modelo (ex.: staging), registrado em cada run.
+    mlflow_tags : tuple of str
+        Tags customizadas de cada run, no formato chave=valor.
     """
 
     random_seed: int
@@ -140,9 +156,17 @@ class Config:
     data_raw_dir: str
     raw_file_name: str
     log_level: str
+    data_processed_dir: str
+    processed_file_name: str
+    metrics_file: str
     mlflow_tracking_uri: str
     mlflow_experiment_name: str
     mlflow_registered_model_name: str
+    project_version: str
+    environment: str
+    team: tuple[str, ...]
+    model_stage: str
+    mlflow_tags: tuple[str, ...]
 
     @classmethod
     def from_env(cls) -> Config:
@@ -188,3 +212,23 @@ class Config:
     def raw_file_path(self) -> str:
         """Caminho completo do CSV com os dados brutos."""
         return os.path.join(self.data_raw_dir, self.raw_file_name)
+
+    @property
+    def tags_customizadas(self) -> dict[str, str]:
+        """
+        Tags customizadas das runs, lidas de MLFLOW_TAGS (chave=valor).
+
+        Raises
+        ------
+        ValueError
+            Se algum item nao estiver no formato chave=valor.
+        """
+        tags = {}
+        for item in self.mlflow_tags:
+            chave, separador, valor = item.partition("=")
+            if not separador or not chave.strip():
+                raise ValueError(
+                    f"Tag '{item}' invalida em MLFLOW_TAGS: use chave=valor."
+                )
+            tags[chave.strip()] = valor.strip()
+        return tags

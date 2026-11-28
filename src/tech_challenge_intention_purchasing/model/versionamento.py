@@ -2,20 +2,20 @@ import os
 import re
 
 
-class VersionadorModelo:
+class VersionadorArquivo:
     """
-    Gera caminhos versionados para o modelo, sem sobrescrever os anteriores.
+    Gera caminhos versionados para arquivos, sem sobrescrever os anteriores.
 
-    Os arquivos seguem o padrao "<nome>_v<N>.<extensao>" (ex.:
-    random_forest_v1.joblib). A proxima versao e a maior encontrada no
-    diretorio mais um.
+    Serve para modelos e datasets processados. Os arquivos seguem o padrao
+    "<nome>_v<N>.<extensao>" (ex.: random_forest_v1.joblib). A proxima
+    versao e a maior encontrada no diretorio mais um.
 
     Parameters
     ----------
     diretorio : str
-        Diretorio onde os modelos sao guardados.
+        Diretorio onde as versoes sao guardadas.
     nome_arquivo : str
-        Nome base do modelo (ex.: random_forest.joblib).
+        Nome base do arquivo (ex.: random_forest.joblib).
     """
 
     def __init__(self, diretorio: str, nome_arquivo: str) -> None:

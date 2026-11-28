@@ -1,0 +1,52 @@
+# Pipeline de runs do projeto. Ponto de entrada: app.py (python -m
+# tech_challenge_intention_purchasing.app <etapa>). Cada estagio roda uma
+# etapa do app.py; as dependencias seguem a ordem de execucao dos modulos.
+#
+#   dvc repro                  # roda o pipeline (estagios desatualizados)
+#   dvc repro -f treinar_modelo  # forca uma nova run de treino
+#
+# Os hiperparametros e demais configuracoes vem do .env (variaveis de
+# ambiente), por isso o estagio de treino roda sempre (always_changed): cada
+# `dvc repro` e uma nova run, registrada no MLflow.
+
+stages:
+  # ---------------------------------------------------------------------------
+  # Grupo 1 - Dados: CSV bruto -> dataset processado (data/processed)
+  # Ordem de execucao: app -> config -> extract_data -> preprocessing
+  # ---------------------------------------------------------------------------
+  preparar_dados:
+    cmd: python -m tech_challenge_intention_purchasing.app preparar_dados
+    deps:
+      - data/raw/online_shoppers_intention.csv
+      - src/tech_challenge_intention_purchasing/app.py
+      - src/tech_challenge_intention_purchasing/config.py
+      - src/tech_challenge_intention_purchasing/extract_data
+      - src/tech_challenge_intention_purchasing/preprocessing
+      - src/tech_challenge_intention_purchasing/model/versionamento.py
+    outs:
+      # persist: as versoes anteriores (_v1, _v2...) nao sao apagadas; o app
+      # grava a proxima versao (maior existente + 1).
+      - data/processed:
+          persist: true
+
+  # ---------------------------------------------------------------------------
+  # Grupo 2 - Modelo: treino -> avaliacao -> versionamento -> MLflow
+  # Ordem de execucao: app -> config -> extract_data -> preprocessing ->
+  #   model (algoritmos, trainer, versionamento, registrador) -> metrics
+  # ---------------------------------------------------------------------------
+  treinar_modelo:
+    cmd: python -m tech_challenge_intention_purchasing.app treinar
+    always_changed: true
+    deps:
+      - data/raw/online_shoppers_intention.csv
+      - data/processed
+      - src/tech_challenge_intention_purchasing/app.py
+      - src/tech_challenge_intention_purchasing/config.py
+      - src/tech_challenge_intention_purchasing/extract_data
+      - src/tech_challenge_intention_purchasing/preprocessing
+      - src/tech_challenge_intention_purchasing/model
+      - src/tech_challenge_intention_purchasing/metrics
+    metrics:
+      # O modelo em si NAO e saida do DVC: fica no volume e no MLflow.
+      - reports/metrics.json:
+          cache: false

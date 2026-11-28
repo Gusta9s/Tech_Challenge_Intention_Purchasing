@@ -27,6 +27,7 @@ class EstrategiaAlgoritmo:
     """
 
     _classe: type[ClassifierMixin]
+    _sigla: str
 
     def __init__(
         self, random_state: int, hiperparametros: HiperparametrosAlgoritmo
@@ -44,6 +45,21 @@ class EstrategiaAlgoritmo:
             Copia dos hiperparametros usados para criar o estimador.
         """
         return dict(self._hiperparametros)
+
+    def nome_descritivo(self) -> str:
+        """
+        Monta um nome curto que identifica o algoritmo e seus hiperparametros.
+
+        Returns
+        -------
+        str
+            Sigla, numero de estimadores e profundidade (ex.: rf_n75_d12).
+        """
+        parametros = self._hiperparametros
+        return (
+            f"{self._sigla}_n{parametros['n_estimators']}"
+            f"_d{parametros['max_depth']}"
+        )
 
     def criar(self) -> ClassifierMixin:
         """
@@ -63,12 +79,14 @@ class RandomForestEstrategia(EstrategiaAlgoritmo):
     """Estrategia da Random Forest."""
 
     _classe = RandomForestClassifier
+    _sigla = "rf"
 
 
 class GradientBoostingEstrategia(EstrategiaAlgoritmo):
     """Estrategia do Gradient Boosting."""
 
     _classe = GradientBoostingClassifier
+    _sigla = "gb"
 
 
 class AdaBoostEstrategia(EstrategiaAlgoritmo):
@@ -79,6 +97,7 @@ class AdaBoostEstrategia(EstrategiaAlgoritmo):
     """
 
     _classe = AdaBoostClassifier
+    _sigla = "ada"
 
     def criar(self) -> AdaBoostClassifier:
         """

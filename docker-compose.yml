@@ -15,6 +15,8 @@ x-base: &base
     args:
       PROJECT_NAME: ${PROJECT_NAME}
       PROJECT_VERSION: ${PROJECT_VERSION}
+      # Rastreabilidade: GIT_COMMIT=$(git rev-parse HEAD) docker compose up --build
+      GIT_COMMIT: ${GIT_COMMIT:-desconhecido}
   # Variaveis lidas do .env do host (nao ficam na imagem). Tambem alimentam
   # a interpolacao ${...} deste arquivo.
   env_file:
@@ -88,11 +90,18 @@ services:
       mlflow:
         condition: service_healthy
     restart: "no"
-    # Batch: roda uma unica vez por `up` (restart "no"): treina, salva uma
+    # O dvc repro grava dvc.lock, .dvc/tmp e reports/ em /app, entao este servico
+    # nao usa rootfs somente leitura (o usuario 10001 so escreve em /app: o src/ e
+    # o dvc.yaml pertencem ao root; cap_drop ALL e no-new-privileges continuam).
+    read_only: false
+    # Batch: `dvc repro` (dvc.yaml) roda uma vez por `up`: prepara os dados, treina, salva uma
     # nova versao no volume, registra no MLflow e encerra. O servico mlflow
     # continua no ar.
     volumes:
       - modelos:/app/${MODELS_DIR:?defina MODELS_DIR no .env}
+      # Datasets processados versionados (_v1, _v2...) gravados no host, onde
+      # o DVC os rastreia. Os arquivos sao criados pelo usuario 10001.
+      - ./${DATA_PROCESSED_DIR:?defina DATA_PROCESSED_DIR no .env}:/app/${DATA_PROCESSED_DIR}
     deploy:
       resources:
         limits:

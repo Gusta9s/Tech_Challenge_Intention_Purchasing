@@ -5,7 +5,7 @@ from sklearn.dummy import DummyClassifier
 
 from tech_challenge_intention_purchasing.model.predictor import Preditor
 from tech_challenge_intention_purchasing.model.versionamento import (
-    VersionadorModelo,
+    VersionadorArquivo,
 )
 
 
@@ -21,7 +21,7 @@ def test_preditor_carrega_apenas_a_versao_mais_recente(
     tmp_path: pytest.TempPathFactory,
 ) -> None:
     """Com varias versoes salvas, a mais recente e a usada."""
-    versionador = VersionadorModelo(str(tmp_path), "random_forest.joblib")
+    versionador = VersionadorArquivo(str(tmp_path), "random_forest.joblib")
     antigo = versionador.reservar_proxima_versao()
     recente = versionador.reservar_proxima_versao()
     _salvar_modelo(antigo, 1)
@@ -38,7 +38,7 @@ def test_preditor_sem_modelo_levanta_erro(
     tmp_path: pytest.TempPathFactory,
 ) -> None:
     """Sem nenhuma versao salva, o Preditor levanta FileNotFoundError."""
-    versionador = VersionadorModelo(str(tmp_path), "random_forest.joblib")
+    versionador = VersionadorArquivo(str(tmp_path), "random_forest.joblib")
 
     with pytest.raises(FileNotFoundError):
         Preditor(versionador, limiar=0.5)

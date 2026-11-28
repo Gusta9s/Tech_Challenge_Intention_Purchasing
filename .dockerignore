@@ -13,6 +13,7 @@
 # Dados brutos usados no treino e diretorio do modelo
 !data/raw/
 !data/raw/*.csv
+!dvc.yaml
 !models/
 
 # Lixo que pode estar dentro dos diretorios liberados
@@ -26,3 +27,5 @@ models/*.joblib
 models/*.dvc
 .env
 .env.*
+data/raw/*.dvc
+data/raw/.gitignore
