@@ -1,21 +1,37 @@
+"""Metricas de avaliacao do modelo."""
+
+from collections.abc import Callable
+from functools import partial
+
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
+    balanced_accuracy_score,
     classification_report,
     confusion_matrix,
     f1_score,
+    log_loss,
+    matthews_corrcoef,
     precision_score,
     recall_score,
     roc_auc_score,
 )
 from sklearn.pipeline import Pipeline
 
+from tech_challenge_intention_purchasing.extract_data.divisao import Amostra
+
+Metrica = Callable[[ArrayLike, ArrayLike], float]
+MODELO_RELATORIO = (
+    "Matriz de confusão:\n{matriz}\n\nRelatório de Classificação:\n{relatorio}"
+)
+
 
 def aplicar_limiar(probabilidades: ArrayLike, limiar: float) -> np.ndarray:
     """
-    Converte probabilidades em classes 0/1.
+    Transforma probabilidades em classes 0/1.
 
     Parameters
     ----------
@@ -33,6 +49,65 @@ def aplicar_limiar(probabilidades: ArrayLike, limiar: float) -> np.ndarray:
     return (probabilidades >= limiar).astype(int)
 
 
+def especificidade(reais: ArrayLike, previsoes: ArrayLike) -> float:
+    """
+    Calcula a especificidade: verdadeiros negativos / todos os negativos.
+
+    Parameters
+    ----------
+    reais : ArrayLike
+        Classes verdadeiras (0/1).
+    previsoes : ArrayLike
+        Classes previstas (0/1).
+
+    Returns
+    -------
+    float
+        Proporcao de nao compradores identificados corretamente.
+    """
+    negativos, falsos, _, _ = confusion_matrix(
+        reais, previsoes, labels=[0, 1]
+    ).ravel()
+    return negativos / (negativos + falsos)
+
+
+def prefixar(prefixo: str, metricas: dict[str, float]) -> dict[str, float]:
+    """
+    Coloca o mesmo prefixo no nome de todas as metricas.
+
+    Parameters
+    ----------
+    prefixo : str
+        Texto colocado antes do nome (ex.: "treino_").
+    metricas : dict of str to float
+        Nome e valor de cada metrica.
+
+    Returns
+    -------
+    dict of str to float
+        Metricas com o nome prefixado.
+    """
+    return {f"{prefixo}{nome}": valor for nome, valor in metricas.items()}
+
+
+perda_log = partial(log_loss, labels=[0, 1])
+
+METRICAS_CLASSE: dict[str, Metrica] = {
+    "accuracy": accuracy_score,
+    "precision": precision_score,
+    "recall": recall_score,
+    "f1_score": f1_score,
+    "specificity": especificidade,
+    "balanced_accuracy": balanced_accuracy_score,
+    "mcc": matthews_corrcoef,
+}
+METRICAS_PROB: dict[str, Metrica] = {
+    "roc_auc": roc_auc_score,
+    "pr_auc": average_precision_score,
+    "loss": perda_log,
+}
+
+
 class AvaliadorModelo:
     """
     Calcula e reporta as metricas de avaliacao do modelo a partir de um limiar.
@@ -44,55 +119,105 @@ class AvaliadorModelo:
     """
 
     def __init__(self, limiar: float) -> None:
+        """Guarda o limiar de decisao."""
         self._limiar = limiar
 
     def calcular_metricas(
-        self, valores_reais: ArrayLike, probabilidades: ArrayLike
+        self, reais: ArrayLike, probabilidades: ArrayLike
     ) -> dict[str, float]:
         """
-        Calcula accuracy, precision, recall, F1 e ROC-AUC.
+        Calcula as metricas por classe (com o limiar) e por probabilidade.
 
         Parameters
         ----------
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
+        reais : ArrayLike
+        probabilidades : ArrayLike
+
+        Returns
+        -------
+        dict of str to float
+        """
+        previsoes = self.classes_previstas(probabilidades)
+        por_classe = self._aplicar(METRICAS_CLASSE, reais, previsoes)
+        por_prob = self._aplicar(METRICAS_PROB, reais, probabilidades)
+        return {**por_classe, **por_prob}
+
+    @staticmethod
+    def _aplicar(
+        metricas: dict[str, Metrica], reais: ArrayLike, previstos: ArrayLike
+    ) -> dict[str, float]:
+        """
+        Aplica cada metrica aos valores reais e previstos.
+
+        Parameters
+        ----------
+        metricas : dict of str to Metrica
+        reais : ArrayLike
+        previstos : ArrayLike
+
+        Returns
+        -------
+        dict of str to float
+        """
+        return {nome: fn(reais, previstos) for nome, fn in metricas.items()}
+
+    def gerar_relatorio(
+        self, reais: ArrayLike, probabilidades: ArrayLike
+    ) -> str:
+        """
+        Monta o texto com a matriz de confusao e o relatorio de classificacao.
+
+        Parameters
+        ----------
+        reais : ArrayLike
+        probabilidades : ArrayLike
+
+        Returns
+        -------
+        str
+        """
+        previsoes = self.classes_previstas(probabilidades)
+        return MODELO_RELATORIO.format(
+            matriz=confusion_matrix(reais, previsoes),
+            relatorio=classification_report(reais, previsoes),
+        )
+
+    def classes_previstas(self, probabilidades: ArrayLike) -> np.ndarray:
+        """
+        Transforma probabilidades em classes 0/1 usando o limiar do avaliador.
+
+        Parameters
+        ----------
         probabilidades : ArrayLike
             Probabilidades previstas da classe positiva.
 
         Returns
         -------
-        dict of str to float
-            Nome da metrica e seu valor.
+        np.ndarray
+            Classes 0/1.
         """
-        previsoes = aplicar_limiar(probabilidades, self._limiar)
+        return aplicar_limiar(probabilidades, self._limiar)
 
-        return {
-            "accuracy": accuracy_score(valores_reais, previsoes),
-            "precision": precision_score(valores_reais, previsoes),
-            "recall": recall_score(valores_reais, previsoes),
-            "f1_score": f1_score(valores_reais, previsoes),
-            "roc_auc": roc_auc_score(valores_reais, probabilidades),
-        }
-
-    def imprimir_relatorio(
-        self, valores_reais: ArrayLike, probabilidades: ArrayLike
-    ) -> None:
+    @staticmethod
+    def curva_loss(modelo: Pipeline, amostra: Amostra) -> list[float] | None:
         """
-        Imprime a matriz de confusao e o relatorio de classificacao.
+        Calcula a loss apos cada iteracao de um modelo de boosting.
 
         Parameters
         ----------
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
-        probabilidades : ArrayLike
-            Probabilidades previstas da classe positiva.
-        """
-        previsoes = aplicar_limiar(probabilidades, self._limiar)
+        modelo : Pipeline
+        amostra : Amostra
 
-        print("Matriz de confusão:")
-        print(confusion_matrix(valores_reais, previsoes))
-        print("\nRelatório de Classificação:")
-        print(classification_report(valores_reais, previsoes))
+        Returns
+        -------
+        list of float or None
+            Loss por iteracao; None se o algoritmo nao treina por iteracoes.
+        """
+        if not hasattr(modelo[-1], "staged_predict_proba"):
+            return None
+        transformadas = modelo[:-1].transform(amostra.features)
+        estagios = modelo[-1].staged_predict_proba(transformadas)
+        return [perda_log(amostra.alvo, previstos) for previstos in estagios]
 
     @staticmethod
     def importancia_features(modelo: Pipeline) -> pd.Series:
@@ -102,17 +227,13 @@ class AvaliadorModelo:
         Parameters
         ----------
         modelo : Pipeline
-            Pipeline treinado com as etapas "preprocessador" e "modelo".
+            Pipeline treinado (preprocessador + modelo).
 
         Returns
         -------
         pd.Series
             Importancia de cada feature, em ordem decrescente.
         """
-        floresta = modelo.named_steps["modelo"]
-        nomes = modelo.named_steps["preprocessador"].get_feature_names_out()
-
-        importancia = pd.Series(floresta.feature_importances_, index=nomes)
-        importancia = importancia.sort_values(ascending=False)
-
-        return importancia
+        nomes = modelo[0].get_feature_names_out()
+        importancia = pd.Series(modelo[-1].feature_importances_, index=nomes)
+        return importancia.sort_values(ascending=False)

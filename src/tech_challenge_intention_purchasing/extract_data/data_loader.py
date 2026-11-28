@@ -1,6 +1,13 @@
+"""Leitura do dataset bruto em CSV."""
+
 import os
 
 import pandas as pd
+
+MENSAGEM_AUSENTE = (
+    "Dataset não encontrado em '{caminho}'. "
+    "Favor inserir o arquivo no local indicado."
+)
 
 
 class CarregadorDados:
@@ -14,6 +21,7 @@ class CarregadorDados:
     """
 
     def __init__(self, caminho: str) -> None:
+        """Guarda o caminho do CSV."""
         self._caminho = caminho
 
     def carregar(self) -> pd.DataFrame:
@@ -32,8 +40,6 @@ class CarregadorDados:
         """
         if not os.path.exists(self._caminho):
             raise FileNotFoundError(
-                f"Dataset não encontrado em '{self._caminho}'. "
-                "Favor inserir o arquivo no local indicado."
+                MENSAGEM_AUSENTE.format(caminho=self._caminho)
             )
-
         return pd.read_csv(self._caminho)

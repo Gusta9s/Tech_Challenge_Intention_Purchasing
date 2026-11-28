@@ -13,7 +13,7 @@
 # Dados brutos usados no treino e diretorio do modelo
 !data/raw/
 !data/raw/*.csv
-!models/
+!dvc.yaml
 
 # Lixo que pode estar dentro dos diretorios liberados
 **/__pycache__
@@ -22,7 +22,7 @@
 **/.pytest_cache
 **/.ipynb_checkpoints
 **/.gitkeep
-models/*.joblib
-models/*.dvc
 .env
 .env.*
+data/raw/*.dvc
+data/raw/.gitignore

@@ -1,0 +1,37 @@
+schema: '2.0'
+stages:
+  preparar_dados:
+    cmd: python -m tech_challenge_intention_purchasing.app preparar_dados
+    deps:
+    - path: data/raw/online_shoppers_intention.csv
+      hash: md5
+      md5: cc6ec1db03b4f10f8de52c56ff48b085
+      size: 1072063
+    - path: src/tech_challenge_intention_purchasing/app.py
+      hash: md5
+      md5: a98bf4e4bf418ec6effeb02d3fcc6acb
+      size: 12148
+    - path: src/tech_challenge_intention_purchasing/config.py
+      hash: md5
+      md5: 448aec78263d37fdfd5c8aec645895ef
+      size: 6157
+    - path: src/tech_challenge_intention_purchasing/extract_data
+      hash: md5
+      md5: 2f63dbd8063b46d98430366065fd1b93.dir
+      size: 900
+      nfiles: 3
+    - path: src/tech_challenge_intention_purchasing/model/versionamento.py
+      hash: md5
+      md5: 25caa3184164342f25c819ece1854a74
+      size: 3710
+    - path: src/tech_challenge_intention_purchasing/preprocessing
+      hash: md5
+      md5: 5953c6bf8044bdde1805c24c04503197.dir
+      size: 4393
+      nfiles: 3
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 070821f855e54c1f853ba68ceb7353c2.dir
+      size: 2913402
+      nfiles: 2

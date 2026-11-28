@@ -218,3 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Armazenamento local do DVC (hashes dos dados)
+/dvcstore/
+
+# MLflow local (tracking em arquivo)
+mlruns/
