@@ -1,10 +1,10 @@
-import os
+"""Montagem e treino do Pipeline."""
 
-import joblib
 import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
+from tech_challenge_intention_purchasing.extract_data.divisao import Amostra
 from tech_challenge_intention_purchasing.model.algoritmos import (
     EstrategiaAlgoritmo,
 )
@@ -30,6 +30,7 @@ class Treinador:
         preprocessador: Preprocessador,
         estrategia: EstrategiaAlgoritmo,
     ) -> None:
+        """Guarda o preprocessador e a estrategia do algoritmo."""
         self._preprocessador = preprocessador
         self._estrategia = estrategia
         self._pipeline: Pipeline | None = None
@@ -67,18 +68,14 @@ class Treinador:
                 "O modelo ainda nao foi treinado. Chame treinar() antes."
             )
 
-    def treinar(
-        self, features_treino: pd.DataFrame, alvo_treino: pd.Series
-    ) -> Pipeline:
+    def treinar(self, amostra: Amostra) -> Pipeline:
         """
         Treina o Pipeline, guarda no objeto e o retorna.
 
         Parameters
         ----------
-        features_treino : pd.DataFrame
-            Features do conjunto de treino.
-        alvo_treino : pd.Series
-            Target do conjunto de treino.
+        amostra : Amostra
+            Features e target do conjunto de treino.
 
         Returns
         -------
@@ -86,11 +83,8 @@ class Treinador:
             Pipeline treinado.
         """
         modelo = self._criar_pipeline()
-        modelo.fit(features_treino, alvo_treino)
-
-        self._pipeline = modelo
-
-        return modelo
+        self._pipeline = modelo.fit(amostra.features, amostra.alvo)
+        return self._pipeline
 
     def prever_proba(self, features: pd.DataFrame) -> np.ndarray:
         """
@@ -105,29 +99,6 @@ class Treinador:
         -------
         np.ndarray
             Probabilidade da classe positiva para cada linha.
-
-        Raises
-        ------
-        RuntimeError
-            Se o modelo ainda nao foi treinado.
         """
         self._verificar_treinado()
         return self._pipeline.predict_proba(features)[:, 1]
-
-    def salvar(self, caminho: str) -> None:
-        """
-        Salva o Pipeline treinado no caminho informado.
-
-        Parameters
-        ----------
-        caminho : str
-            Caminho do arquivo de saida; os diretorios sao criados.
-
-        Raises
-        ------
-        RuntimeError
-            Se o modelo ainda nao foi treinado.
-        """
-        self._verificar_treinado()
-        os.makedirs(os.path.dirname(caminho), exist_ok=True)
-        joblib.dump(self._pipeline, caminho)

@@ -1,3 +1,5 @@
+"""Testes do dataset processado."""
+
 import pandas as pd
 import pytest
 
@@ -24,9 +26,9 @@ def test_dataset_processado_fica_numerico_com_target(
 ) -> None:
     """O dataset final tem one-hot, booleanas 0/1 e o target no fim."""
     preprocessador = Preprocessador("Revenue", ("Month",), ("Weekend",))
-    features, alvo = preprocessador.separar_features_target(dados)
+    amostra = preprocessador.separar_features_target(dados)
 
-    processado = preprocessador.gerar_dataset_processado(features, alvo)
+    processado = preprocessador.gerar_dataset_processado(amostra)
 
     assert processado.columns[-1] == "Revenue"
     assert "categoricas__Month_Nov" in processado.columns

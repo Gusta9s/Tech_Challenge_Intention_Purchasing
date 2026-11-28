@@ -47,6 +47,6 @@ stages:
       - src/tech_challenge_intention_purchasing/model
       - src/tech_challenge_intention_purchasing/metrics
     metrics:
-      # O modelo em si NAO e saida do DVC: fica no volume e no MLflow.
+      # O modelo em si NAO e saida do DVC: fica so no Model Registry do MLflow.
       - reports/metrics.json:
           cache: false

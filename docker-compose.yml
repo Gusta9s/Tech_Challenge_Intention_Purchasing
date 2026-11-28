@@ -98,7 +98,6 @@ services:
     # nova versao no volume, registra no MLflow e encerra. O servico mlflow
     # continua no ar.
     volumes:
-      - modelos:/app/${MODELS_DIR:?defina MODELS_DIR no .env}
       # Datasets processados versionados (_v1, _v2...) gravados no host, onde
       # o DVC os rastreia. Os arquivos sao criados pelo usuario 10001.
       - ./${DATA_PROCESSED_DIR:?defina DATA_PROCESSED_DIR no .env}:/app/${DATA_PROCESSED_DIR}
@@ -115,7 +114,5 @@ networks:
     driver: bridge
 
 volumes:
-  # random_forest_v1.joblib, v2, ... (herda o dono 10001 de /app/models)
-  modelos:
   # Backend e artefatos do MLflow (herda o dono 10001 de /app/mlflow-data)
   mlflow-data:

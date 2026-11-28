@@ -1,14 +1,19 @@
+"""Testes de metricas e graficos."""
+
 import numpy as np
 import pandas as pd
 import pytest
 from matplotlib.figure import Figure
+from sklearn.base import ClassifierMixin
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from tech_challenge_intention_purchasing.extract_data.divisao import Amostra
 from tech_challenge_intention_purchasing.metrics import graficos
 from tech_challenge_intention_purchasing.metrics.evaluator import (
     AvaliadorModelo,
+    prefixar,
 )
 
 REAIS = np.array([0, 0, 0, 1, 1, 1])
@@ -31,7 +36,6 @@ def test_metricas_incluem_padrao_e_customizadas() -> None:
         "mcc",
         "loss",
     }
-    # limiar 0.5: previsoes [0, 0, 1, 0, 1, 1]
     assert metricas["specificity"] == pytest.approx(2 / 3)
     assert metricas["recall"] == pytest.approx(2 / 3)
     assert metricas["loss"] > 0
@@ -45,7 +49,7 @@ def test_relatorio_tem_matriz_e_classificacao() -> None:
     assert "precision" in relatorio
 
 
-def _treinar(estimador) -> tuple[Pipeline, pd.DataFrame, pd.Series]:
+def _treinar(estimador: ClassifierMixin) -> tuple[Pipeline, Amostra]:
     """Treina um pipeline pequeno com as etapas esperadas pelo avaliador."""
     rng = np.random.default_rng(0)
     dados = pd.DataFrame(rng.normal(size=(60, 3)), columns=list("abc"))
@@ -53,16 +57,15 @@ def _treinar(estimador) -> tuple[Pipeline, pd.DataFrame, pd.Series]:
     pipeline = Pipeline(
         [("preprocessador", StandardScaler()), ("modelo", estimador)]
     )
-    return pipeline.fit(dados, alvo), dados, alvo
+    return pipeline.fit(dados, alvo), Amostra(dados, alvo)
 
 
 def test_curva_loss_por_iteracao_no_boosting() -> None:
     """Boosting devolve uma loss por estagio, decrescendo no treino."""
-    pipeline, dados, alvo = _treinar(
-        GradientBoostingClassifier(n_estimators=5, random_state=0)
-    )
+    boosting = GradientBoostingClassifier(n_estimators=5, random_state=0)
+    pipeline, amostra = _treinar(boosting)
 
-    curva = AvaliadorModelo.curva_loss(pipeline, dados, alvo)
+    curva = AvaliadorModelo.curva_loss(pipeline, amostra)
 
     assert len(curva) == 5
     assert curva[-1] < curva[0]
@@ -70,11 +73,15 @@ def test_curva_loss_por_iteracao_no_boosting() -> None:
 
 def test_curva_loss_ausente_na_random_forest() -> None:
     """Random Forest nao treina por iteracoes, entao nao tem curva."""
-    pipeline, dados, alvo = _treinar(
-        RandomForestClassifier(n_estimators=3, random_state=0)
-    )
+    floresta = RandomForestClassifier(n_estimators=3, random_state=0)
+    pipeline, amostra = _treinar(floresta)
 
-    assert AvaliadorModelo.curva_loss(pipeline, dados, alvo) is None
+    assert AvaliadorModelo.curva_loss(pipeline, amostra) is None
+
+
+def test_prefixar_poe_o_prefixo_em_todas_as_metricas() -> None:
+    """Cada nome de metrica ganha o prefixo informado."""
+    assert prefixar("teste_", {"recall": 0.5}) == {"teste_recall": 0.5}
 
 
 def test_graficos_retornam_figuras() -> None:

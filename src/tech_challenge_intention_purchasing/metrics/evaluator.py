@@ -1,3 +1,8 @@
+"""Metricas de avaliacao do modelo."""
+
+from collections.abc import Callable
+from functools import partial
+
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
@@ -16,10 +21,17 @@ from sklearn.metrics import (
 )
 from sklearn.pipeline import Pipeline
 
+from tech_challenge_intention_purchasing.extract_data.divisao import Amostra
+
+Metrica = Callable[[ArrayLike, ArrayLike], float]
+MODELO_RELATORIO = (
+    "Matriz de confusão:\n{matriz}\n\nRelatório de Classificação:\n{relatorio}"
+)
+
 
 def aplicar_limiar(probabilidades: ArrayLike, limiar: float) -> np.ndarray:
     """
-    Converte probabilidades em classes 0/1.
+    Transforma probabilidades em classes 0/1.
 
     Parameters
     ----------
@@ -37,6 +49,65 @@ def aplicar_limiar(probabilidades: ArrayLike, limiar: float) -> np.ndarray:
     return (probabilidades >= limiar).astype(int)
 
 
+def especificidade(reais: ArrayLike, previsoes: ArrayLike) -> float:
+    """
+    Calcula a especificidade: verdadeiros negativos / todos os negativos.
+
+    Parameters
+    ----------
+    reais : ArrayLike
+        Classes verdadeiras (0/1).
+    previsoes : ArrayLike
+        Classes previstas (0/1).
+
+    Returns
+    -------
+    float
+        Proporcao de nao compradores identificados corretamente.
+    """
+    negativos, falsos, _, _ = confusion_matrix(
+        reais, previsoes, labels=[0, 1]
+    ).ravel()
+    return negativos / (negativos + falsos)
+
+
+def prefixar(prefixo: str, metricas: dict[str, float]) -> dict[str, float]:
+    """
+    Coloca o mesmo prefixo no nome de todas as metricas.
+
+    Parameters
+    ----------
+    prefixo : str
+        Texto colocado antes do nome (ex.: "treino_").
+    metricas : dict of str to float
+        Nome e valor de cada metrica.
+
+    Returns
+    -------
+    dict of str to float
+        Metricas com o nome prefixado.
+    """
+    return {f"{prefixo}{nome}": valor for nome, valor in metricas.items()}
+
+
+perda_log = partial(log_loss, labels=[0, 1])
+
+METRICAS_CLASSE: dict[str, Metrica] = {
+    "accuracy": accuracy_score,
+    "precision": precision_score,
+    "recall": recall_score,
+    "f1_score": f1_score,
+    "specificity": especificidade,
+    "balanced_accuracy": balanced_accuracy_score,
+    "mcc": matthews_corrcoef,
+}
+METRICAS_PROB: dict[str, Metrica] = {
+    "roc_auc": roc_auc_score,
+    "pr_auc": average_precision_score,
+    "loss": perda_log,
+}
+
+
 class AvaliadorModelo:
     """
     Calcula e reporta as metricas de avaliacao do modelo a partir de um limiar.
@@ -48,100 +119,72 @@ class AvaliadorModelo:
     """
 
     def __init__(self, limiar: float) -> None:
+        """Guarda o limiar de decisao."""
         self._limiar = limiar
 
     def calcular_metricas(
-        self, valores_reais: ArrayLike, probabilidades: ArrayLike
+        self, reais: ArrayLike, probabilidades: ArrayLike
     ) -> dict[str, float]:
         """
-        Calcula as metricas padrao e as customizadas do projeto.
-
-        Padrao: accuracy, precision, recall, F1 e ROC-AUC. Customizadas:
-        specificity, balanced_accuracy, pr_auc, mcc (Matthews) e loss
-        (log loss, a entropia cruzada usada como loss de treino/teste).
+        Calcula as metricas por classe (com o limiar) e por probabilidade.
 
         Parameters
         ----------
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
+        reais : ArrayLike
         probabilidades : ArrayLike
-            Probabilidades previstas da classe positiva.
 
         Returns
         -------
         dict of str to float
-            Nome da metrica e seu valor.
         """
-        previsoes = aplicar_limiar(probabilidades, self._limiar)
-
-        return {
-            "accuracy": accuracy_score(valores_reais, previsoes),
-            "precision": precision_score(valores_reais, previsoes),
-            "recall": recall_score(valores_reais, previsoes),
-            "f1_score": f1_score(valores_reais, previsoes),
-            "roc_auc": roc_auc_score(valores_reais, probabilidades),
-            "specificity": self._especificidade(valores_reais, previsoes),
-            "balanced_accuracy": balanced_accuracy_score(
-                valores_reais, previsoes
-            ),
-            "pr_auc": average_precision_score(valores_reais, probabilidades),
-            "mcc": matthews_corrcoef(valores_reais, previsoes),
-            "loss": log_loss(valores_reais, probabilidades, labels=[0, 1]),
-        }
+        previsoes = self.classes_previstas(probabilidades)
+        por_classe = self._aplicar(METRICAS_CLASSE, reais, previsoes)
+        por_prob = self._aplicar(METRICAS_PROB, reais, probabilidades)
+        return {**por_classe, **por_prob}
 
     @staticmethod
-    def _especificidade(
-        valores_reais: ArrayLike, previsoes: ArrayLike
-    ) -> float:
+    def _aplicar(
+        metricas: dict[str, Metrica], reais: ArrayLike, previstos: ArrayLike
+    ) -> dict[str, float]:
         """
-        Calcula a especificidade: verdadeiros negativos / todos os negativos.
+        Aplica cada metrica aos valores reais e previstos.
 
         Parameters
         ----------
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
-        previsoes : ArrayLike
-            Classes previstas (0/1).
+        metricas : dict of str to Metrica
+        reais : ArrayLike
+        previstos : ArrayLike
 
         Returns
         -------
-        float
-            Proporcao de nao compradores identificados corretamente.
+        dict of str to float
         """
-        negativos_corretos, falsos_positivos, _, _ = confusion_matrix(
-            valores_reais, previsoes, labels=[0, 1]
-        ).ravel()
-        return negativos_corretos / (negativos_corretos + falsos_positivos)
+        return {nome: fn(reais, previstos) for nome, fn in metricas.items()}
 
     def gerar_relatorio(
-        self, valores_reais: ArrayLike, probabilidades: ArrayLike
+        self, reais: ArrayLike, probabilidades: ArrayLike
     ) -> str:
         """
         Monta o texto com a matriz de confusao e o relatorio de classificacao.
 
         Parameters
         ----------
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
+        reais : ArrayLike
         probabilidades : ArrayLike
-            Probabilidades previstas da classe positiva.
 
         Returns
         -------
         str
-            Relatorio pronto para imprimir ou salvar como artefato.
         """
         previsoes = self.classes_previstas(probabilidades)
-        return (
-            "Matriz de confusão:\n"
-            f"{confusion_matrix(valores_reais, previsoes)}\n\n"
-            "Relatório de Classificação:\n"
-            f"{classification_report(valores_reais, previsoes)}"
+        return MODELO_RELATORIO.format(
+            matriz=confusion_matrix(reais, previsoes),
+            relatorio=classification_report(reais, previsoes),
         )
 
     def classes_previstas(self, probabilidades: ArrayLike) -> np.ndarray:
         """
-        Converte probabilidades em classes 0/1 usando o limiar do avaliador.
+        Transforma probabilidades em classes 0/1 usando o limiar do avaliador.
 
         Parameters
         ----------
@@ -156,37 +199,25 @@ class AvaliadorModelo:
         return aplicar_limiar(probabilidades, self._limiar)
 
     @staticmethod
-    def curva_loss(
-        modelo: Pipeline, features: pd.DataFrame, valores_reais: ArrayLike
-    ) -> list[float] | None:
+    def curva_loss(modelo: Pipeline, amostra: Amostra) -> list[float] | None:
         """
         Calcula a loss apos cada iteracao de um modelo de boosting.
 
         Parameters
         ----------
         modelo : Pipeline
-            Pipeline treinado com as etapas "preprocessador" e "modelo".
-        features : pd.DataFrame
-            Features no mesmo formato usado no treino.
-        valores_reais : ArrayLike
-            Classes verdadeiras (0/1).
+        amostra : Amostra
 
         Returns
         -------
         list of float or None
-            Loss por iteracao, ou None se o algoritmo nao treina por
-            iteracoes (ex.: Random Forest).
+            Loss por iteracao; None se o algoritmo nao treina por iteracoes.
         """
-        estimador = modelo.named_steps["modelo"]
-        if not hasattr(estimador, "staged_predict_proba"):
+        if not hasattr(modelo[-1], "staged_predict_proba"):
             return None
-        transformadas = modelo.named_steps["preprocessador"].transform(
-            features
-        )
-        return [
-            log_loss(valores_reais, probabilidades, labels=[0, 1])
-            for probabilidades in estimador.staged_predict_proba(transformadas)
-        ]
+        transformadas = modelo[:-1].transform(amostra.features)
+        estagios = modelo[-1].staged_predict_proba(transformadas)
+        return [perda_log(amostra.alvo, previstos) for previstos in estagios]
 
     @staticmethod
     def importancia_features(modelo: Pipeline) -> pd.Series:
@@ -196,17 +227,13 @@ class AvaliadorModelo:
         Parameters
         ----------
         modelo : Pipeline
-            Pipeline treinado com as etapas "preprocessador" e "modelo".
+            Pipeline treinado (preprocessador + modelo).
 
         Returns
         -------
         pd.Series
             Importancia de cada feature, em ordem decrescente.
         """
-        floresta = modelo.named_steps["modelo"]
-        nomes = modelo.named_steps["preprocessador"].get_feature_names_out()
-
-        importancia = pd.Series(floresta.feature_importances_, index=nomes)
-        importancia = importancia.sort_values(ascending=False)
-
-        return importancia
+        nomes = modelo[0].get_feature_names_out()
+        importancia = pd.Series(modelo[-1].feature_importances_, index=nomes)
+        return importancia.sort_values(ascending=False)

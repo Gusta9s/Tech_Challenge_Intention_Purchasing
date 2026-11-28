@@ -1,3 +1,5 @@
+"""Graficos de performance do modelo."""
+
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -8,14 +10,14 @@ from sklearn.metrics import (
     RocCurveDisplay,
 )
 
-# Figure (e nao pyplot): nao depende de backend grafico nem acumula figuras
-# abertas, o que importa em um container sem display e com pouca memoria.
 TAMANHO_PADRAO = (6, 5)
+ROTULO_ITERACAO = "Iteração"
+ROTULO_LOSS = "Loss (log loss)"
 
 
 def _nova_figura(titulo: str) -> tuple[Figure, Axes]:
     """
-    Cria uma figura com um unico eixo e o titulo informado.
+    Cria uma figura com um eixo (Figure, sem backend global do pyplot).
 
     Parameters
     ----------
@@ -33,77 +35,64 @@ def _nova_figura(titulo: str) -> tuple[Figure, Axes]:
     return figura, eixo
 
 
-def figura_matriz_confusao(
-    valores_reais: ArrayLike, previsoes: ArrayLike
-) -> Figure:
+def figura_matriz_confusao(reais: ArrayLike, previsoes: ArrayLike) -> Figure:
     """
-    Desenha a matriz de confusao.
+    Desenha a matriz de confusao (classes reais x previstas 0/1).
 
     Parameters
     ----------
-    valores_reais : ArrayLike
-        Classes verdadeiras (0/1).
+    reais : ArrayLike
     previsoes : ArrayLike
-        Classes previstas (0/1), ja com o limiar aplicado.
 
     Returns
     -------
     Figure
-        Grafico da matriz de confusao.
     """
     figura, eixo = _nova_figura("Matriz de confusão")
     ConfusionMatrixDisplay.from_predictions(
-        valores_reais, previsoes, ax=eixo, colorbar=False
+        reais, previsoes, ax=eixo, colorbar=False
     )
     return figura
 
 
-def figura_curva_roc(
-    valores_reais: ArrayLike, probabilidades: ArrayLike
-) -> Figure:
+def figura_curva_roc(reais: ArrayLike, probabilidades: ArrayLike) -> Figure:
     """
-    Desenha a curva ROC.
+    Desenha a curva ROC com a diagonal do acaso.
 
     Parameters
     ----------
-    valores_reais : ArrayLike
-        Classes verdadeiras (0/1).
+    reais : ArrayLike
     probabilidades : ArrayLike
-        Probabilidades previstas da classe positiva.
 
     Returns
     -------
     Figure
-        Grafico da curva ROC com a diagonal do acaso.
     """
     figura, eixo = _nova_figura("Curva ROC")
     RocCurveDisplay.from_predictions(
-        valores_reais, probabilidades, ax=eixo, plot_chance_level=True
+        reais, probabilidades, ax=eixo, plot_chance_level=True
     )
     return figura
 
 
 def figura_curva_precisao_recall(
-    valores_reais: ArrayLike, probabilidades: ArrayLike
+    reais: ArrayLike, probabilidades: ArrayLike
 ) -> Figure:
     """
     Desenha a curva precisao x recall.
 
     Parameters
     ----------
-    valores_reais : ArrayLike
-        Classes verdadeiras (0/1).
+    reais : ArrayLike
     probabilidades : ArrayLike
-        Probabilidades previstas da classe positiva.
 
     Returns
     -------
     Figure
-        Grafico da curva precisao x recall.
     """
     figura, eixo = _nova_figura("Curva precisão x recall")
     PrecisionRecallDisplay.from_predictions(
-        valores_reais, probabilidades, ax=eixo, plot_chance_level=True
+        reais, probabilidades, ax=eixo, plot_chance_level=True
     )
     return figura
 
@@ -112,49 +101,57 @@ def figura_importancia_features(
     importancia: pd.Series, quantidade: int = 15
 ) -> Figure:
     """
-    Desenha as features mais importantes do modelo.
+    Desenha as features mais importantes (em ordem decrescente).
 
     Parameters
     ----------
     importancia : pd.Series
-        Importancia de cada feature, em ordem decrescente.
     quantidade : int
-        Quantas features mostrar.
 
     Returns
     -------
     Figure
-        Grafico de barras horizontais, da mais para a menos importante.
     """
     figura, eixo = _nova_figura(f"Top {quantidade} features")
-    principais = importancia.head(quantidade)
-    eixo.barh(principais.index[::-1], principais.to_numpy()[::-1])
+    principais = importancia.head(quantidade)[::-1]
+    eixo.barh(principais.index, principais.to_numpy())
     eixo.set_xlabel("Importância")
     return figura
 
 
-def figura_curva_loss(
-    loss_treino: list[float], loss_teste: list[float]
-) -> Figure:
+def _figura_de_linhas(titulo: str, series: dict[str, list[float]]) -> Figure:
+    """
+    Desenha uma linha por serie, com o numero da iteracao no eixo x.
+
+    Parameters
+    ----------
+    titulo : str
+    series : dict of str to list of float
+
+    Returns
+    -------
+    Figure
+    """
+    figura, eixo = _nova_figura(titulo)
+    for nome, valores in series.items():
+        eixo.plot(range(1, len(valores) + 1), valores, label=nome)
+    eixo.set(xlabel=ROTULO_ITERACAO, ylabel=ROTULO_LOSS)
+    eixo.legend()
+    return figura
+
+
+def figura_curva_loss(treino: list[float], teste: list[float]) -> Figure:
     """
     Desenha a loss de treino e de teste a cada iteracao.
 
     Parameters
     ----------
-    loss_treino : list of float
-        Loss no conjunto de treino apos cada iteracao.
-    loss_teste : list of float
-        Loss no conjunto de teste apos cada iteracao.
+    treino : list of float
+    teste : list of float
 
     Returns
     -------
     Figure
-        Grafico com as duas curvas de loss.
     """
-    figura, eixo = _nova_figura("Loss por iteração")
-    eixo.plot(range(1, len(loss_treino) + 1), loss_treino, label="treino")
-    eixo.plot(range(1, len(loss_teste) + 1), loss_teste, label="teste")
-    eixo.set_xlabel("Iteração")
-    eixo.set_ylabel("Loss (log loss)")
-    eixo.legend()
-    return figura
+    series = {"treino": treino, "teste": teste}
+    return _figura_de_linhas("Loss por iteração", series)

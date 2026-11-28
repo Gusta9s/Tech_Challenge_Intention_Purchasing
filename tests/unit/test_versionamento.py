@@ -1,3 +1,5 @@
+"""Testes do versionamento de arquivos."""
+
 import os
 
 import pytest

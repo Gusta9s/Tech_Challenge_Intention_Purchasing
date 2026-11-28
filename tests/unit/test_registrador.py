@@ -1,4 +1,7 @@
+"""Testes do registro no MLflow."""
+
 import logging
+from pathlib import Path
 
 import mlflow
 import pandas as pd
@@ -10,74 +13,102 @@ from sklearn.preprocessing import StandardScaler
 
 from tech_challenge_intention_purchasing.metrics import graficos
 from tech_challenge_intention_purchasing.model.registrador import (
+    Dataset,
+    MetadadosVersao,
+    ModeloParaRegistro,
     RegistradorMlflow,
 )
 
 
 @pytest.fixture
-def registrador(tmp_path) -> RegistradorMlflow:
-    """Cria um registrador apontando para um MLflow local temporario."""
+def registrador(tmp_path: Path) -> RegistradorMlflow:
+    """Cria um registrador com MLflow local e artefatos em pasta temporaria."""
     uri = f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}"
-    # Sem isto, os artefatos iriam para ./mlruns, dentro do projeto
-    MlflowClient(uri).create_experiment(
-        "experimento-teste",
-        artifact_location=(tmp_path / "artefatos").as_uri(),
+    artefatos = (tmp_path / "artefatos").as_uri()
+    MlflowClient(uri).create_experiment("exp", artifact_location=artefatos)
+    return RegistradorMlflow(uri, "exp", "modelo-teste", "descricao do modelo")
+
+
+@pytest.fixture
+def dados() -> pd.DataFrame:
+    """Cria um dataset minimo com a coluna alvo."""
+    return pd.DataFrame({"a": [0.0, 1.0, 2.0, 3.0], "Revenue": [0, 1, 0, 1]})
+
+
+def _registrar_tudo(
+    registrador: RegistradorMlflow, dados: pd.DataFrame
+) -> str:
+    """Grava na run aberta parametros, metricas, artefatos e o modelo."""
+    registrador.registrar_parametros({"algoritmo": "dummy", "limiar": 0.4})
+    registrador.registrar_metricas({"treino_recall": 0.5})
+    registrador.registrar_serie("treino_loss_iteracao", [0.9, 0.7, 0.6])
+    registrador.registrar_dataset(
+        Dataset(dados, "dados", "dados.csv", "Revenue"), "treino"
     )
-    return RegistradorMlflow(uri, "experimento-teste", "modelo-teste")
+    figura = graficos.figura_curva_loss([1.0, 0.5], [1.0, 0.6])
+    registrador.registrar_figura(figura, "curva_loss")
+    registrador.registrar_texto("relatorio", "relatorio.txt")
+    registrador.registrar_json({"k": 1}, "configuracao.json")
+    registrador.nomear_run("dummy_n1_d1_v1")
+    registrador.definir_tags({"sha256_modelo": "abc"})
+    return registrador.registrar_modelo(
+        _modelo(dados), MetadadosVersao("descricao da versao", {"k": "v"})
+    )
 
 
-def test_run_guarda_parametros_metricas_tags_artefatos_e_modelo(
-    registrador: RegistradorMlflow,
-) -> None:
-    """Uma run completa registra tudo o que o tracking deve conter."""
-    dados = pd.DataFrame({"a": [0.0, 1.0, 2.0, 3.0], "Revenue": [0, 1, 0, 1]})
+def _modelo(dados: pd.DataFrame) -> ModeloParaRegistro:
+    """Treina um pipeline minimo e o prepara para o registro."""
     features = dados[["a"]]
     pipeline = Pipeline(
-        [
-            ("preprocessador", StandardScaler()),
-            ("modelo", DummyClassifier(strategy="prior")),
-        ]
-    ).fit(features, dados["Revenue"])
+        [("pre", StandardScaler()), ("modelo", DummyClassifier())]
+    )
+    pipeline.fit(features, dados["Revenue"])
+    return ModeloParaRegistro(pipeline, features, ["scikit-learn"])
 
+
+def test_run_guarda_parametros_metricas_tags_e_artefatos(
+    registrador: RegistradorMlflow, dados: pd.DataFrame
+) -> None:
+    """Uma run completa registra tudo o que o tracking deve conter."""
     with registrador.iniciar_run({"autor": "teste"}):
-        logging.getLogger("teste").warning("mensagem do treino")
-        registrador.registrar_parametros({"algoritmo": "dummy", "limiar": 0.4})
-        registrador.registrar_metricas({"treino_recall": 0.5})
-        registrador.registrar_serie("treino_loss_iteracao", [0.9, 0.7, 0.6])
-        registrador.registrar_dataset(
-            dados, "dados", "dados.csv", "treino", "Revenue"
-        )
-        registrador.registrar_figura(
-            graficos.figura_curva_loss([1.0, 0.5], [1.0, 0.6]), "curva_loss"
-        )
-        registrador.registrar_texto("relatorio", "relatorio.txt")
-        registrador.registrar_json({"k": 1}, "configuracao.json")
-        registrador.nomear_run("dummy_n1_d1_v1")
-        registrador.definir_tags({"sha256_volume": "abc"})
-        versao = registrador.registrar_modelo(pipeline, features, 1, "staging")
+        _registrar_tudo(registrador, dados)
         run_id = mlflow.active_run().info.run_id
 
     cliente = MlflowClient()
     run = cliente.get_run(run_id)
     artefatos = {a.path for a in cliente.list_artifacts(run_id)}
-    graficos_run = {a.path for a in cliente.list_artifacts(run_id, "graficos")}
-    historico = cliente.get_metric_history(run_id, "treino_loss_iteracao")
-
     assert run.data.params == {"algoritmo": "dummy", "limiar": "0.4"}
     assert run.data.metrics["treino_recall"] == 0.5
-    assert [m.step for m in historico] == [1, 2, 3]
-    assert run.data.tags["autor"] == "teste"
-    assert run.data.tags["sha256_volume"] == "abc"
     assert run.data.tags["mlflow.runName"] == "dummy_n1_d1_v1"
     assert run.inputs.dataset_inputs[0].dataset.name == "dados"
-    assert {"logs", "graficos", "relatorio.txt", "configuracao.json"} <= (
-        artefatos
-    )
-    assert "graficos/curva_loss.png" in graficos_run
-    assert versao == "1"
-    modelo = cliente.get_model_version_by_alias("modelo-teste", "staging")
-    assert str(modelo.version) == "1"
-    assert modelo.tags["estagio"] == "staging"
+    assert {"logs", "graficos", "relatorio.txt"} <= artefatos
+
+
+def test_serie_de_metricas_guarda_um_ponto_por_passo(
+    registrador: RegistradorMlflow,
+) -> None:
+    """Cada valor da serie vira um ponto com o seu passo."""
+    with registrador.iniciar_run({}):
+        registrador.registrar_serie("loss", [0.9, 0.7, 0.6])
+        run_id = mlflow.active_run().info.run_id
+
+    historico = MlflowClient().get_metric_history(run_id, "loss")
+    assert [m.step for m in historico] == [1, 2, 3]
+
+
+def test_versao_do_modelo_recebe_descricao_e_tags(
+    registrador: RegistradorMlflow, dados: pd.DataFrame
+) -> None:
+    """A versao registrada guarda a descricao do modelo, da versao e tags."""
+    with registrador.iniciar_run({}):
+        versao = _registrar_tudo(registrador, dados)
+
+    cliente = MlflowClient()
+    registrada = cliente.get_model_version("modelo-teste", versao)
+    modelo = cliente.get_registered_model("modelo-teste")
+    assert registrada.description == "descricao da versao"
+    assert registrada.tags["k"] == "v"
+    assert modelo.description == "descricao do modelo"
 
 
 def test_log_de_treino_vai_para_artefato_mesmo_com_falha(

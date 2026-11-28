@@ -1,3 +1,5 @@
+"""Testes das estrategias de algoritmo."""
+
 from dataclasses import replace
 
 import pytest

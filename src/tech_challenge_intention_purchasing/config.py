@@ -1,3 +1,5 @@
+"""Configuracoes do projeto, lidas das variaveis de ambiente."""
+
 import os
 from dataclasses import dataclass, fields
 from typing import get_origin
@@ -9,7 +11,7 @@ ValorConfig = int | float | str | tuple[str, ...]
 
 def _converter(valor: str, tipo: type) -> ValorConfig:
     """
-    Converte o texto da variavel de ambiente para o tipo do campo.
+    Transforma o texto da variavel de ambiente para o tipo do campo.
 
     Parameters
     ----------
@@ -30,7 +32,7 @@ def _converter(valor: str, tipo: type) -> ValorConfig:
 
 def _ler_variavel(nome: str, tipo: type) -> ValorConfig:
     """
-    Le uma variavel obrigatoria do ambiente e converte para o tipo.
+    Le uma variavel obrigatoria do ambiente (OSError se nao definida).
 
     Parameters
     ----------
@@ -43,11 +45,6 @@ def _ler_variavel(nome: str, tipo: type) -> ValorConfig:
     -------
     int or float or str or tuple of str
         Valor da variavel convertido para o tipo informado.
-
-    Raises
-    ------
-    OSError
-        Se a variavel de ambiente nao estiver definida.
     """
     valor = os.getenv(nome.upper())
     if valor is None:
@@ -68,10 +65,6 @@ class Config:
     ----------
     random_seed : int
         Semente de aleatoriedade.
-    models_dir : str
-        Diretorio onde o modelo e salvo.
-    model_file_extension : str
-        Extensao dos arquivos de modelo (sem o ponto).
     algoritmo : str
         Algoritmo do modelo: random_forest, gradient_boosting ou ada_boost.
     rf_n_estimators : int
@@ -128,15 +121,25 @@ class Config:
         Ambiente de execucao (development, production...).
     team : tuple of str
         Integrantes da equipe, registrados como autores de cada run.
-    model_stage : str
-        Estagio atual do modelo (ex.: staging), registrado em cada run.
+    registry_author : str
+        Autor das transicoes de estagio (usuario da aplicacao, UID).
+    min_accuracy_staging : float
+        Acuracia que o modelo precisa superar para ir a staging.
+    min_accuracy_production : float
+        Acuracia que o modelo precisa superar para ir a production.
+    model_description : str
+        Descricao do modelo registrado no Model Registry.
+    model_use_cases : str
+        Casos de uso do modelo, gravados em cada versao.
+    model_limitations : str
+        Limitacoes conhecidas do modelo, gravadas em cada versao.
+    model_infra_requirements : str
+        Requisitos de infraestrutura do modelo, gravados em cada versao.
     mlflow_tags : tuple of str
         Tags customizadas de cada run, no formato chave=valor.
     """
 
     random_seed: int
-    models_dir: str
-    model_file_extension: str
     algoritmo: str
     rf_n_estimators: int
     rf_max_depth: int
@@ -165,7 +168,13 @@ class Config:
     project_version: str
     environment: str
     team: tuple[str, ...]
-    model_stage: str
+    registry_author: str
+    min_accuracy_staging: float
+    min_accuracy_production: float
+    model_description: str
+    model_use_cases: str
+    model_limitations: str
+    model_infra_requirements: str
     mlflow_tags: tuple[str, ...]
 
     @classmethod
@@ -189,24 +198,9 @@ class Config:
         )
 
     @property
-    def model_dir(self) -> str:
-        """Subdiretorio do volume com as versoes do algoritmo escolhido."""
-        return os.path.join(self.models_dir, self.algoritmo)
-
-    @property
-    def model_file_name(self) -> str:
-        """Nome base dos arquivos de modelo do algoritmo escolhido."""
-        return f"{self.algoritmo}.{self.model_file_extension}"
-
-    @property
     def mlflow_experiment(self) -> str:
         """Experimento do MLflow do algoritmo escolhido."""
         return f"{self.mlflow_experiment_name}-{self.algoritmo}"
-
-    @property
-    def mlflow_registered_model(self) -> str:
-        """Modelo registrado no MLflow para o algoritmo escolhido."""
-        return f"{self.mlflow_registered_model_name}-{self.algoritmo}"
 
     @property
     def raw_file_path(self) -> str:

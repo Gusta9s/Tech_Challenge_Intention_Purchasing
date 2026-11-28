@@ -1,51 +1,63 @@
-import joblib
+"""Predicao com o modelo em staging do Model Registry."""
+
+import mlflow
+import mlflow.sklearn
 import pandas as pd
 
 from tech_challenge_intention_purchasing.metrics.evaluator import (
     aplicar_limiar,
 )
-from tech_challenge_intention_purchasing.model.versionamento import (
-    VersionadorArquivo,
+from tech_challenge_intention_purchasing.model.promotor import (
+    Candidato,
+    PromotorModelo,
+)
+from tech_challenge_intention_purchasing.model.registro import STAGING
+
+MENSAGEM_SEM_STAGING = (
+    "Nenhum modelo em staging no Model Registry. "
+    "Rode o treinamento para registrar um modelo."
 )
 
 
 class Preditor:
     """
-    Carrega a versao mais recente do modelo e preve a intencao de compra.
+    Preve a intencao de compra com o modelo em staging do Model Registry.
 
-    Usa apenas a versao mais recente do Pipeline salvo para prever novas
-    sessoes.
+    Depois de prever, valida o modelo em staging: se ele atender o criterio
+    de producao, o promotor o move para production (e arquiva o anterior).
 
     Parameters
     ----------
-    versionador : VersionadorArquivo
-        Localiza as versoes salvas do modelo; so a mais recente e usada.
+    tracking_uri : str
+        Endereco do servidor MLflow (tracking e Model Registry).
+    promotor : PromotorModelo
+        Localiza o modelo em staging e faz a promocao a production; deve
+        obter a acuracia das versoes do proprio Model Registry.
     limiar : float
         Limiar de decisao para classificar uma sessao como compradora.
 
     Raises
     ------
     FileNotFoundError
-        Se nao houver nenhuma versao do modelo salva.
+        Se nao houver modelo em staging.
     """
 
-    def __init__(self, versionador: VersionadorArquivo, limiar: float) -> None:
-        caminho_modelo = versionador.caminho_mais_recente()
-        if caminho_modelo is None:
-            raise FileNotFoundError(
-                "Nenhuma versao do modelo encontrada. "
-                "Rode 'python -m tech_challenge_intention_purchasing.app' "
-                "para treinar o modelo."
-            )
-
-        self._caminho_modelo = caminho_modelo
-        self._pipeline = joblib.load(caminho_modelo)
+    def __init__(
+        self, tracking_uri: str, promotor: PromotorModelo, limiar: float
+    ) -> None:
+        """Carrega do Model Registry a versao que esta em staging."""
+        mlflow.set_tracking_uri(tracking_uri)
+        self._promotor = promotor
         self._limiar = limiar
+        self._versao = self._versao_em_staging()
+        nome = promotor.registro.nome_modelo
+        self._uri_modelo = f"models:/{nome}/{self._versao}"
+        self._pipeline = mlflow.sklearn.load_model(self._uri_modelo)
 
     @property
-    def caminho_modelo(self) -> str:
-        """Caminho do arquivo da versao do modelo carregada."""
-        return self._caminho_modelo
+    def uri_modelo(self) -> str:
+        """URI da versao do modelo carregada do Model Registry."""
+        return self._uri_modelo
 
     def prever(self, sessoes: pd.DataFrame) -> pd.DataFrame:
         """
@@ -59,12 +71,29 @@ class Preditor:
         Returns
         -------
         pd.DataFrame
-            Colunas "vai_comprar" (0/1) e "probabilidade" de cada sessao.
+            Colunas "vai_comprar" (0/1) e "probabilidade".
         """
         probabilidades = self._pipeline.predict_proba(sessoes)[:, 1]
+        self._promover()
         previsoes = aplicar_limiar(probabilidades, self._limiar)
+        resultado = {"vai_comprar": previsoes, "probabilidade": probabilidades}
+        return pd.DataFrame(resultado, index=sessoes.index)
 
-        return pd.DataFrame(
-            {"vai_comprar": previsoes, "probabilidade": probabilidades},
-            index=sessoes.index,
-        )
+    def _versao_em_staging(self) -> str:
+        """
+        Busca a versao em staging (FileNotFoundError se nao houver).
+
+        Returns
+        -------
+        str
+            Numero da versao em staging.
+        """
+        versao = self._promotor.registro.versao_do_alias(STAGING)
+        if versao is None:
+            raise FileNotFoundError(MENSAGEM_SEM_STAGING)
+        return versao
+
+    def _promover(self) -> None:
+        """Tenta levar a versao em uso de staging para production."""
+        acuracia = self._promotor.registro.acuracia(self._versao)
+        self._promotor.avancar_estagio(Candidato(self._versao, acuracia))

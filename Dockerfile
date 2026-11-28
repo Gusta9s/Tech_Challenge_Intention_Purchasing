@@ -55,7 +55,7 @@ RUN .venv/bin/dvc init --no-scm \
 FROM python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS runtime
 
 ARG PROJECT_NAME="tech-challenge-intention-purchasing"
-ARG PROJECT_VERSION="0.1.2"
+ARG PROJECT_VERSION="0.1.3"
 ARG PROJECT_DESCRIPTION="Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 
 LABEL org.opencontainers.image.title="${PROJECT_NAME}" \
@@ -82,7 +82,7 @@ WORKDIR /app
 
 # Privilegios minimos: /app e tudo nele pertencem ao root (somente leitura).
 # O usuario 10001 so e dono do que o app/dvc precisa gravar: .dvc/tmp,
-# dvc.lock, reports, models, data/processed e mlflow-data.
+# dvc.lock, reports, data/processed e mlflow-data.
 COPY --from=builder --chown=0:0 --chmod=a=rX /tmp/dvc-stage/.dvc /app/.dvc
 COPY --from=builder --chown=10001:10001 /tmp/dvc-stage/dvc-tmp /app/.dvc/tmp
 COPY --from=builder --chown=10001:10001 /tmp/dvc-stage/dvc.lock /app/dvc.lock
@@ -95,8 +95,6 @@ COPY --from=builder --chown=10001:10001 /app/mlflow-data /app/mlflow-data
 COPY --from=builder --chown=10001:10001 /app/data/processed /app/data/processed
 
 COPY --chown=0:0 --chmod=a=rX data/raw/ ./data/raw/
-
-COPY --chown=10001:10001 models/ ./models/
 
 COPY --chown=0:0 --chmod=a=rX src/ ./src/
 

@@ -1,3 +1,5 @@
+"""Testes da Config."""
+
 from dataclasses import replace
 
 import pytest

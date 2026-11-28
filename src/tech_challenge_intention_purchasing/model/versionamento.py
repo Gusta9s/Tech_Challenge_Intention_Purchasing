@@ -1,3 +1,5 @@
+"""Versionamento de arquivos gerados."""
+
 import os
 import re
 
@@ -19,6 +21,7 @@ class VersionadorArquivo:
     """
 
     def __init__(self, diretorio: str, nome_arquivo: str) -> None:
+        """Monta o padrao de nome das versoes do arquivo."""
         self._diretorio = diretorio
         self._nome, self._extensao = os.path.splitext(nome_arquivo)
         self._padrao = re.compile(
@@ -62,7 +65,7 @@ class VersionadorArquivo:
 
     def versao_de(self, caminho: str) -> int:
         """
-        Extrai o numero da versao do nome de um arquivo de modelo.
+        Extrai o numero da versao do nome de um arquivo versionado.
 
         Parameters
         ----------
@@ -73,16 +76,27 @@ class VersionadorArquivo:
         -------
         int
             Numero da versao do arquivo.
+        """
+        return int(self._casar(caminho).group(1))
 
-        Raises
-        ------
-        ValueError
-            Se o nome do arquivo nao seguir o padrao de versao.
+    def _casar(self, caminho: str) -> re.Match:
+        """
+        Aplica o padrao de versao ao nome (ValueError se nao seguir).
+
+        Parameters
+        ----------
+        caminho : str
+            Caminho de um arquivo versionado.
+
+        Returns
+        -------
+        re.Match
+            Correspondencia com o numero da versao no grupo 1.
         """
         correspondencia = self._padrao.match(os.path.basename(caminho))
         if correspondencia is None:
             raise ValueError(f"'{caminho}' nao e um modelo versionado.")
-        return int(correspondencia.group(1))
+        return correspondencia
 
     def caminho_mais_recente(self) -> str | None:
         """
@@ -100,9 +114,8 @@ class VersionadorArquivo:
         """
         Reserva o arquivo da proxima versao e retorna o seu caminho.
 
-        O arquivo e criado de forma exclusiva (nunca sobrescreve um
-        existente), entao duas execucoes simultaneas nao disputam a
-        mesma versao.
+        O arquivo e criado de forma exclusiva: execucoes simultaneas nao
+        disputam a mesma versao.
 
         Returns
         -------
@@ -111,11 +124,27 @@ class VersionadorArquivo:
         """
         os.makedirs(self._diretorio, exist_ok=True)
         versao = max(self._versoes_existentes(), default=0) + 1
-        while True:
-            caminho = self._caminho(versao)
-            try:
-                os.close(os.open(caminho, os.O_CREAT | os.O_EXCL))
-            except FileExistsError:
-                versao += 1
-                continue
-            return caminho
+        while not self._criar_exclusivo(self._caminho(versao)):
+            versao += 1
+        return self._caminho(versao)
+
+    @staticmethod
+    def _criar_exclusivo(caminho: str) -> bool:
+        """
+        Cria o arquivo vazio, sem nunca sobrescrever um existente.
+
+        Parameters
+        ----------
+        caminho : str
+            Caminho do arquivo a criar.
+
+        Returns
+        -------
+        bool
+            True se criou; False se o arquivo ja existia.
+        """
+        try:
+            os.close(os.open(caminho, os.O_CREAT | os.O_EXCL))
+        except FileExistsError:
+            return False
+        return True
