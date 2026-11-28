@@ -1,19 +1,21 @@
+"""Testes do versionamento de arquivos."""
+
 import os
 
 import pytest
 
 from tech_challenge_intention_purchasing.model.versionamento import (
-    VersionadorModelo,
+    VersionadorArquivo,
 )
 
 
 @pytest.fixture
-def versionador(tmp_path: pytest.TempPathFactory) -> VersionadorModelo:
+def versionador(tmp_path: pytest.TempPathFactory) -> VersionadorArquivo:
     """Cria um versionador apontando para um diretorio temporario."""
-    return VersionadorModelo(str(tmp_path), "random_forest.joblib")
+    return VersionadorArquivo(str(tmp_path), "random_forest.joblib")
 
 
-def test_primeira_versao_e_1(versionador: VersionadorModelo) -> None:
+def test_primeira_versao_e_1(versionador: VersionadorArquivo) -> None:
     """Sem modelos salvos, a proxima versao e a 1."""
     caminho = versionador.reservar_proxima_versao()
 
@@ -21,7 +23,7 @@ def test_primeira_versao_e_1(versionador: VersionadorModelo) -> None:
 
 
 def test_versoes_nao_sobrescrevem_e_incrementam(
-    versionador: VersionadorModelo,
+    versionador: VersionadorArquivo,
 ) -> None:
     """Cada reserva cria um arquivo novo com a versao seguinte."""
     caminhos = [versionador.reservar_proxima_versao() for _ in range(3)]
@@ -31,7 +33,7 @@ def test_versoes_nao_sobrescrevem_e_incrementam(
 
 
 def test_caminho_mais_recente_usa_a_maior_versao(
-    versionador: VersionadorModelo,
+    versionador: VersionadorArquivo,
 ) -> None:
     """A versao 10 e mais recente que a 9 (comparacao numerica)."""
     for versao in (2, 9, 10):
@@ -48,14 +50,14 @@ def test_caminho_mais_recente_usa_a_maior_versao(
 
 
 def test_sem_modelos_nao_ha_versao_recente(
-    versionador: VersionadorModelo,
+    versionador: VersionadorArquivo,
 ) -> None:
     """Diretorio vazio nao tem versao mais recente."""
     assert versionador.caminho_mais_recente() is None
 
 
 def test_versao_de_rejeita_nome_fora_do_padrao(
-    versionador: VersionadorModelo,
+    versionador: VersionadorArquivo,
 ) -> None:
     """Arquivos sem sufixo de versao levantam ValueError."""
     with pytest.raises(ValueError):
