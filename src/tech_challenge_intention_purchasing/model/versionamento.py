@@ -18,14 +18,21 @@ class VersionadorArquivo:
         Diretorio onde as versoes sao guardadas.
     nome_arquivo : str
         Nome base do arquivo (ex.: random_forest.joblib).
+    separador : str, default "_v"
+        Texto entre o nome e o numero da versao (ex.: "-v" gera
+        random_forest-v1.joblib).
     """
 
-    def __init__(self, diretorio: str, nome_arquivo: str) -> None:
+    def __init__(
+        self, diretorio: str, nome_arquivo: str, separador: str = "_v"
+    ) -> None:
         """Monta o padrao de nome das versoes do arquivo."""
         self._diretorio = diretorio
+        self._separador = separador
         self._nome, self._extensao = os.path.splitext(nome_arquivo)
         self._padrao = re.compile(
-            rf"^{re.escape(self._nome)}_v(\d+){re.escape(self._extensao)}$"
+            rf"^{re.escape(self._nome)}{re.escape(separador)}(\d+)"
+            rf"{re.escape(self._extensao)}$"
         )
 
     def _versoes_existentes(self) -> list[int]:
@@ -60,7 +67,8 @@ class VersionadorArquivo:
             Caminho completo do arquivo dessa versao.
         """
         return os.path.join(
-            self._diretorio, f"{self._nome}_v{versao}{self._extensao}"
+            self._diretorio,
+            f"{self._nome}{self._separador}{versao}{self._extensao}",
         )
 
     def versao_de(self, caminho: str) -> int:
@@ -70,7 +78,7 @@ class VersionadorArquivo:
         Parameters
         ----------
         caminho : str
-            Caminho de um arquivo no padrao "<nome>_v<N>.<extensao>".
+            Caminho de um arquivo no padrao "<nome><separador><N>.<extensao>".
 
         Returns
         -------

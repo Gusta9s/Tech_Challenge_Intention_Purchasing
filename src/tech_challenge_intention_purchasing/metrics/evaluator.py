@@ -235,5 +235,26 @@ class AvaliadorModelo:
             Importancia de cada feature, em ordem decrescente.
         """
         nomes = modelo[0].get_feature_names_out()
-        importancia = pd.Series(modelo[-1].feature_importances_, index=nomes)
+        importancia = pd.Series(
+            AvaliadorModelo._pesos_das_features(modelo[-1]), index=nomes
+        )
         return importancia.sort_values(ascending=False)
+
+    @staticmethod
+    def _pesos_das_features(estimador: object) -> np.ndarray:
+        """
+        Mede a influencia de cada feature segundo o tipo do estimador.
+
+        Arvores: feature_importances_; regressao logistica: modulo dos
+        coeficientes; MLP: media do modulo dos pesos da 1a camada.
+
+        Returns
+        -------
+        np.ndarray
+            Um valor por feature, maior = mais influente.
+        """
+        if hasattr(estimador, "feature_importances_"):
+            return estimador.feature_importances_
+        if hasattr(estimador, "coef_"):
+            return np.abs(estimador.coef_).mean(axis=0)
+        return np.abs(estimador.coefs_[0]).mean(axis=1)

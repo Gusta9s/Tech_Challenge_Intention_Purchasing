@@ -1,12 +1,17 @@
 """Estrategias dos algoritmos de classificacao."""
 
+import numpy as np
+import pandas as pd
 from sklearn.base import ClassifierMixin
 from sklearn.ensemble import (
     AdaBoostClassifier,
     GradientBoostingClassifier,
     RandomForestClassifier,
 )
+from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.tree import DecisionTreeClassifier
+from sklearn.utils.class_weight import compute_sample_weight
 
 from tech_challenge_intention_purchasing.config import Config
 
@@ -31,6 +36,9 @@ class EstrategiaAlgoritmo:
 
     _classe: type[ClassifierMixin]
     _sigla: str
+    # Modelos sensiveis a escala (regressao logistica, rede neural) pedem
+    # features padronizadas; os baseados em arvores nao.
+    precisa_padronizar: bool = False
 
     def __init__(
         self, random_state: int, hiperparametros: HiperparametrosAlgoritmo
@@ -79,6 +87,22 @@ class EstrategiaAlgoritmo:
         parametros = self._hiperparametros
         estimadores = parametros["n_estimators"]
         return f"{self._sigla}_n{estimadores}_d{parametros['max_depth']}"
+
+    def pesos_amostra(self, alvo: pd.Series) -> np.ndarray | None:
+        """
+        Pesos por amostra usados no treino (None = todas valem o mesmo).
+
+        Parameters
+        ----------
+        alvo : pd.Series
+            Classes (0/1) do conjunto de treino.
+
+        Returns
+        -------
+        np.ndarray or None
+            Um peso por linha, ou None se o algoritmo nao usa pesos.
+        """
+        return None
 
     def criar(self) -> ClassifierMixin:
         """
@@ -201,10 +225,148 @@ class AdaBoostEstrategia(EstrategiaAlgoritmo):
         )
 
 
+class LogisticRegressionEstrategia(EstrategiaAlgoritmo):
+    """Estrategia da Regressao Logistica (features padronizadas)."""
+
+    _classe = LogisticRegression
+    _sigla = "lr"
+    precisa_padronizar = True
+
+    @staticmethod
+    def ler_hiperparametros(config: Config) -> HiperparametrosAlgoritmo:
+        """
+        Le da Config os hiperparametros da Regressao Logistica.
+
+        Parameters
+        ----------
+        config : Config
+            Configuracoes do projeto.
+
+        Returns
+        -------
+        dict of str to str or int or float
+            C, class_weight ("none" = sem balanceamento), solver e max_iter.
+        """
+        return {
+            "C": config.lr_c,
+            "class_weight": config.lr_class_weight,
+            "solver": config.lr_solver,
+            "max_iter": config.lr_max_iter,
+        }
+
+    def nome_descritivo(self) -> str:
+        """
+        Monta um nome curto que identifica o algoritmo e seus parametros.
+
+        Returns
+        -------
+        str
+            Sigla, C e balanceamento (ex.: lr_c1.0_balanced).
+        """
+        parametros = self._hiperparametros
+        return f"{self._sigla}_c{parametros['C']}_{parametros['class_weight']}"
+
+    def criar(self) -> LogisticRegression:
+        """
+        Cria uma Regressao Logistica nova, ainda nao treinada.
+
+        Returns
+        -------
+        LogisticRegression
+            Estimador com class_weight "none" convertido para None.
+        """
+        parametros = self.hiperparametros()
+        if parametros["class_weight"] == "none":
+            parametros["class_weight"] = None
+        return LogisticRegression(
+            **parametros, random_state=self._random_state
+        )
+
+
+class MLPEstrategia(EstrategiaAlgoritmo):
+    """Estrategia da rede neural MLP (features padronizadas)."""
+
+    _classe = MLPClassifier
+    _sigla = "mlp"
+    precisa_padronizar = True
+
+    @staticmethod
+    def ler_hiperparametros(config: Config) -> HiperparametrosAlgoritmo:
+        """
+        Le da Config os hiperparametros da MLP.
+
+        Returns
+        -------
+        dict of str to str or int or float
+            Camadas ("64,32"), ativacao, alpha, taxa, max_iter e o peso
+            da classe (aplicado como sample_weight).
+        """
+        return {
+            "class_weight": config.mlp_class_weight,
+            "hidden_layer_sizes": config.mlp_hidden_layers,
+            "activation": config.mlp_activation,
+            "alpha": config.mlp_alpha,
+            "learning_rate_init": config.mlp_learning_rate_init,
+            "max_iter": config.mlp_max_iter,
+        }
+
+    def nome_descritivo(self) -> str:
+        """
+        Monta um nome curto que identifica o algoritmo e seus parametros.
+
+        Returns
+        -------
+        str
+            Sigla, camadas e alpha (ex.: mlp_h64-32_a0.01).
+        """
+        parametros = self._hiperparametros
+        camadas = str(parametros["hidden_layer_sizes"]).replace(",", "-")
+        return (
+            f"{self._sigla}_h{camadas}_a{parametros['alpha']}"
+            f"_w{parametros['class_weight']}"
+        )
+
+    def pesos_amostra(self, alvo: pd.Series) -> np.ndarray | None:
+        """
+        Calcula o peso de cada amostra a partir de class_weight.
+
+        Returns
+        -------
+        np.ndarray or None
+            None ("none"), balanceado ("balanced") ou o numero dado para
+            a classe 1 e 1 para a classe 0.
+        """
+        peso = str(self._hiperparametros["class_weight"])
+        if peso == "none":
+            return None
+        if peso == "balanced":
+            return compute_sample_weight("balanced", alvo)
+        return np.where(alvo.to_numpy() == 1, float(peso), 1.0)
+
+    def criar(self) -> MLPClassifier:
+        """
+        Cria uma MLP nova, ainda nao treinada.
+
+        Returns
+        -------
+        MLPClassifier
+            Estimador com as camadas convertidas de "64,32" para (64, 32).
+        """
+        parametros = self.hiperparametros()
+        parametros.pop("class_weight")
+        camadas = str(parametros["hidden_layer_sizes"])
+        parametros["hidden_layer_sizes"] = tuple(
+            int(n) for n in camadas.split(",")
+        )
+        return MLPClassifier(**parametros, random_state=self._random_state)
+
+
 ESTRATEGIAS: dict[str, type[EstrategiaAlgoritmo]] = {
     "random_forest": RandomForestEstrategia,
     "gradient_boosting": GradientBoostingEstrategia,
     "ada_boost": AdaBoostEstrategia,
+    "logistic_regression": LogisticRegressionEstrategia,
+    "mlp": MLPEstrategia,
 }
 
 

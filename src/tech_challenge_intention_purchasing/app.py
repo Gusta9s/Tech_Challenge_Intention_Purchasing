@@ -6,7 +6,9 @@ import logging
 import os
 from dataclasses import asdict
 
+import joblib
 from sklearn.metrics import accuracy_score
+from sklearn.pipeline import Pipeline
 
 from tech_challenge_intention_purchasing.config import Config
 from tech_challenge_intention_purchasing.extract_data.data_loader import (
@@ -85,20 +87,18 @@ class PipelineTreinamento:
         self._criar_componentes_de_mlflow(config)
 
     def _criar_componentes_de_dados(self, config: Config) -> None:
-        """
-        Cria o preprocessador, o divisor e o versionador de dados.
-
-        Parameters
-        ----------
-        config : Config
-            Configuracoes do projeto.
-        """
+        """Cria o preprocessador, o divisor e os versionadores."""
         self._preprocessador = Preprocessador(
             config.target, config.colunas_categoricas, config.colunas_booleanas
         )
         self._divisor = Divisor(config.test_size, config.random_seed)
         self._versionador_dados = VersionadorArquivo(
             config.data_processed_dir, config.processed_file_name
+        )
+        self._versionador_modelo = VersionadorArquivo(
+            config.models_dir,
+            f"{config.mlflow_registered_model_name}.joblib",
+            separador="-v",
         )
 
     def _criar_componentes_de_modelo(self, config: Config) -> None:
@@ -363,7 +363,25 @@ class PipelineTreinamento:
         modelo = self._para_registro(resultado)
         meta = self._metadados.versao(resumo)
         versao = self._registrador.registrar_modelo(modelo, meta)
+        self._salvar_modelo_local(resultado.pipeline)
         self._promover(versao, resultado)
+
+    def _salvar_modelo_local(self, pipeline: Pipeline) -> str:
+        """
+        Salva a copia local do modelo em <modelo>-v<N>.joblib.
+
+        A versao e a maior da pasta mais um (nunca sobrescreve); a fonte
+        oficial do modelo continua sendo o Model Registry.
+
+        Returns
+        -------
+        str
+            Caminho do arquivo salvo.
+        """
+        caminho = self._versionador_modelo.reservar_proxima_versao()
+        joblib.dump(pipeline, caminho)
+        logger.info("Modelo salvo localmente em %s", caminho)
+        return caminho
 
     def _resumir(
         self, resultado: ResultadoTreino, metricas: dict[str, float]

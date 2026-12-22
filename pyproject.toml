@@ -1,6 +1,6 @@
 [project]
 name = "tech-challenge-intention-purchasing"
-version = "0.1.3"
+version = "0.1.4"
 description = "Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 authors = [
     {name = "Gustavo de Almeida Pacheco",email = "gustavoapacheco@yahoo.com.br"},
@@ -17,7 +17,9 @@ dependencies = [
     "mlflow (>=3.18.0,<4.0.0)",
     "graphene (>=3.0,<4.0)",
     "dvc (>=3.67.1,<4.0.0)",
-    "python-dotenv (>=1.2.4,<2.0.0)"
+    "python-dotenv (>=1.2.4,<2.0.0)",
+    "fastapi (>=0.168.4,<0.169.0)",
+    "uvicorn (>=0.58.0,<0.59.0)"
 ]
 
 
@@ -33,7 +35,8 @@ dev = [
     "flake8-docstrings (>=1.7.0,<2.0.0)",
     "pep8-naming (>=0.15.1,<0.16.0)",
     "flake8-annotations (>=3.3.1,<4.0.0)",
-    "flake8-functions (>=0.1.0,<0.2.0)"
+    "flake8-functions (>=0.1.0,<0.2.0)",
+    "httpx (>=0.29.0,<0.30.0)"
 ]
 
 [tool.ruff]

@@ -62,3 +62,17 @@ def test_versao_de_rejeita_nome_fora_do_padrao(
     """Arquivos sem sufixo de versao levantam ValueError."""
     with pytest.raises(ValueError):
         versionador.versao_de("models/random_forest.joblib")
+
+
+def test_separador_customizado_gera_nome_com_hifen(
+    tmp_path: pytest.TempPathFactory,
+) -> None:
+    """Com separador "-v", os modelos seguem <modelo>-v<N>.joblib."""
+    versionador = VersionadorArquivo(
+        str(tmp_path), "modelo.joblib", separador="-v"
+    )
+    open(tmp_path / "modelo-v7.joblib", "wb").close()
+
+    caminho = versionador.reservar_proxima_versao()
+
+    assert os.path.basename(caminho) == "modelo-v8.joblib"
