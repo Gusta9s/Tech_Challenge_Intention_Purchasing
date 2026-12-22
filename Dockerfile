@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/tmp/cache/pip,uid=10001,gid=10001 \
               /app/pyproject.toml /app/poetry.lock /app/README.md
 
 RUN mkdir /app/mlflow-data /app/reports \
-    && mkdir -p /app/data/processed
+    && mkdir -p /app/data/processed /app/models
 
 # Repositorio DVC sem git (--no-scm); o cache do DVC fica em /tmp (tmpfs).
 RUN .venv/bin/dvc init --no-scm \
@@ -55,7 +55,7 @@ RUN .venv/bin/dvc init --no-scm \
 FROM python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS runtime
 
 ARG PROJECT_NAME="tech-challenge-intention-purchasing"
-ARG PROJECT_VERSION="0.1.3"
+ARG PROJECT_VERSION="0.1.4"
 ARG PROJECT_DESCRIPTION="Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 
 LABEL org.opencontainers.image.title="${PROJECT_NAME}" \
@@ -93,6 +93,8 @@ COPY --from=builder --chown=0:0 --chmod=a=rX /app/.venv /app/.venv
 COPY --from=builder --chown=10001:10001 /app/mlflow-data /app/mlflow-data
 
 COPY --from=builder --chown=10001:10001 /app/data/processed /app/data/processed
+
+COPY --from=builder --chown=10001:10001 /app/models /app/models
 
 COPY --chown=0:0 --chmod=a=rX data/raw/ ./data/raw/
 

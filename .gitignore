@@ -224,3 +224,6 @@ __marimo__/
 
 # MLflow local (tracking em arquivo)
 mlruns/
+
+# Copias locais dos modelos treinados (a fonte oficial e o Model Registry)
+models/*.joblib

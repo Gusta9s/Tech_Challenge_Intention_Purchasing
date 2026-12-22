@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 from tech_challenge_intention_purchasing.extract_data.divisao import Amostra
 from tech_challenge_intention_purchasing.model.algoritmos import (
@@ -42,17 +43,16 @@ class Treinador:
         Returns
         -------
         Pipeline
-            Pre-processador seguido do algoritmo escolhido.
+            Pre-processador, padronizacao (so para os algoritmos sensiveis
+            a escala, como regressao logistica e MLP) e algoritmo escolhido.
         """
-        return Pipeline(
-            [
-                (
-                    "preprocessador",
-                    self._preprocessador.criar_preprocessador(),
-                ),
-                ("modelo", self._estrategia.criar()),
-            ]
-        )
+        etapas = [
+            ("preprocessador", self._preprocessador.criar_preprocessador())
+        ]
+        if self._estrategia.precisa_padronizar:
+            etapas.append(("padronizacao", StandardScaler()))
+        etapas.append(("modelo", self._estrategia.criar()))
+        return Pipeline(etapas)
 
     def _verificar_treinado(self) -> None:
         """
@@ -80,10 +80,11 @@ class Treinador:
         Returns
         -------
         Pipeline
-            Pipeline treinado.
         """
         modelo = self._criar_pipeline()
-        self._pipeline = modelo.fit(amostra.features, amostra.alvo)
+        pesos = self._estrategia.pesos_amostra(amostra.alvo)
+        peso = {} if pesos is None else {"modelo__sample_weight": pesos}
+        self._pipeline = modelo.fit(amostra.features, amostra.alvo, **peso)
         return self._pipeline
 
     def prever_proba(self, features: pd.DataFrame) -> np.ndarray:
