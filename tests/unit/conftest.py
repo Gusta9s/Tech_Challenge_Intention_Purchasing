@@ -29,6 +29,23 @@ def _campos_boosting() -> dict:
     }
 
 
+def _campos_lr_mlp() -> dict:
+    """Campos de Regressao Logistica e MLP."""
+    return {
+        "lr_c": 0.5,
+        "lr_class_weight": "balanced",
+        "lr_solver": "liblinear",
+        "lr_max_iter": 200,
+        "mlp_hidden_layers": "8,4",
+        "mlp_activation": "tanh",
+        "mlp_class_weight": "3.0",
+        "mlp_alpha": 0.01,
+        "mlp_learning_rate_init": 0.01,
+        "mlp_max_iter": 50,
+        "api_port": 8000,
+    }
+
+
 def _campos_treino() -> dict:
     """Campos de divisao, limiar e colunas."""
     return {
@@ -48,6 +65,7 @@ def _campos_arquivos() -> dict:
         "log_level": "INFO",
         "data_processed_dir": "data/processed",
         "processed_file_name": "processado.csv",
+        "models_dir": "models",
         "metrics_file": "reports/metrics.json",
     }
 
@@ -55,6 +73,8 @@ def _campos_arquivos() -> dict:
 def _campos_mlflow() -> dict:
     """Campos de MLflow, projeto e equipe."""
     return {
+        "mlflow_hostname": "localhost",
+        "mlflow_port": 5000,
         "mlflow_tracking_uri": "http://localhost:5000",
         "mlflow_experiment_name": "teste",
         "mlflow_registered_model_name": "teste",
@@ -85,6 +105,7 @@ def config() -> Config:
     for grupo in (
         _campos_rf,
         _campos_boosting,
+        _campos_lr_mlp,
         _campos_treino,
         _campos_arquivos,
         _campos_mlflow,

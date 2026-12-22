@@ -66,7 +66,8 @@ class Config:
     random_seed : int
         Semente de aleatoriedade.
     algoritmo : str
-        Algoritmo do modelo: random_forest, gradient_boosting ou ada_boost.
+        Algoritmo: random_forest, gradient_boosting, ada_boost,
+        logistic_regression ou mlp.
     rf_n_estimators : int
         Numero de arvores da Random Forest.
     rf_max_depth : int
@@ -87,6 +88,28 @@ class Config:
         Taxa de aprendizado do AdaBoost.
     ada_max_depth : int
         Profundidade da arvore base do AdaBoost.
+    lr_c : float
+        Inverso da regularizacao da Regressao Logistica.
+    lr_class_weight : str
+        Balanceamento de classes da Regressao Logistica ("none" = sem).
+    lr_solver : str
+        Solver da Regressao Logistica.
+    lr_max_iter : int
+        Maximo de iteracoes da Regressao Logistica.
+    mlp_hidden_layers : str
+        Neuronios de cada camada oculta da MLP, separados por virgula.
+    mlp_activation : str
+        Funcao de ativacao da MLP.
+    mlp_class_weight : str
+        Peso da classe compradora na MLP: none, balanced ou um numero.
+    mlp_alpha : float
+        Regularizacao L2 da MLP.
+    mlp_learning_rate_init : float
+        Taxa de aprendizado inicial da MLP.
+    mlp_max_iter : int
+        Maximo de epocas da MLP.
+    api_port : int
+        Porta da API.
     test_size : float
         Proporcao do conjunto de teste.
     limiar : float
@@ -107,10 +130,16 @@ class Config:
         Diretorio dos datasets processados (versionados).
     processed_file_name : str
         Nome base do dataset processado (recebe o sufixo _v<N>).
+    models_dir : str
+        Pasta local dos modelos treinados (<modelo>-v<N>.joblib).
     metrics_file : str
         Arquivo JSON com as metricas do ultimo treino (metrica do DVC).
+    mlflow_hostname : str
+        Nome do servidor MLflow (localhost ou o nome do servico no compose).
+    mlflow_port : int
+        Porta do servidor MLflow.
     mlflow_tracking_uri : str
-        Endereco do servidor de tracking do MLflow.
+        Endereco do MLflow, montado em runtime (http://<hostname>:<porta>).
     mlflow_experiment_name : str
         Nome do experimento no MLflow.
     mlflow_registered_model_name : str
@@ -151,6 +180,17 @@ class Config:
     ada_n_estimators: int
     ada_learning_rate: float
     ada_max_depth: int
+    lr_c: float
+    lr_class_weight: str
+    lr_solver: str
+    lr_max_iter: int
+    mlp_hidden_layers: str
+    mlp_activation: str
+    mlp_class_weight: str
+    mlp_alpha: float
+    mlp_learning_rate_init: float
+    mlp_max_iter: int
+    api_port: int
     test_size: float
     limiar: float
     target: str
@@ -161,7 +201,10 @@ class Config:
     log_level: str
     data_processed_dir: str
     processed_file_name: str
+    models_dir: str
     metrics_file: str
+    mlflow_hostname: str
+    mlflow_port: int
     mlflow_tracking_uri: str
     mlflow_experiment_name: str
     mlflow_registered_model_name: str
@@ -193,9 +236,13 @@ class Config:
             Se alguma variavel de ambiente estiver faltando.
         """
         load_dotenv()
-        return cls(
-            **{c.name: _ler_variavel(c.name, c.type) for c in fields(cls)}
-        )
+        lidos = {
+            c.name: _ler_variavel(c.name, c.type)
+            for c in fields(cls)
+            if c.name != "mlflow_tracking_uri"
+        }
+        servidor = f"{lidos['mlflow_hostname']}:{lidos['mlflow_port']}"
+        return cls(**lidos, mlflow_tracking_uri=f"http://{servidor}")
 
     @property
     def mlflow_experiment(self) -> str:

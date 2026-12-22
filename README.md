@@ -32,9 +32,10 @@ sessões têm maior probabilidade de virar compra?**
    alvo (`Revenue`) e geração de um dataset processado e **versionado**
    (one-hot nas colunas categóricas `Month` e `VisitorType`, conversão do
    booleano `Weekend`).
-2. **Modelagem** — três algoritmos disponíveis, escolhidos pela variável
-   `ALGORITMO` (padrão *Strategy*): **Random Forest**, **Gradient Boosting** e
-   **AdaBoost**. A divisão treino/teste é estratificada (80/20) para manter a
+2. **Modelagem** — cinco algoritmos disponíveis, escolhidos pela variável
+   `ALGORITMO` (padrão *Strategy*): **Random Forest**, **Gradient Boosting**,
+   **AdaBoost**, **Regressão Logística** e **MLP** (rede neural). Os dois
+   últimos recebem uma etapa de padronização (`StandardScaler`) no pipeline. A divisão treino/teste é estratificada (80/20) para manter a
    proporção de compradores, e o limiar de decisão (`LIMIAR=0.4`) privilegia o
    *recall*: perder um comprador custa mais do que abordar um visitante que não
    compraria.
@@ -159,15 +160,21 @@ ajuste** conforme a máquina, a rede e a política de segurança:
 | Variável | Padrão | O que ajustar |
 |---|---|---|
 | `MLFLOW_PORT` | `5000` | Troque se a porta 5000 já estiver ocupada (no macOS, o AirPlay Receiver costuma usá-la). |
-| `MLFLOW_HOST` | `127.0.0.1` | Endereço do host onde a UI é **publicada**. Mantenha `127.0.0.1` para acesso só da própria máquina. Veja o alerta de segurança abaixo antes de mudar. |
-| `MLFLOW_TRACKING_URI` | `http://127.0.0.1:5000` | Usado só quando você roda o código **fora** do Docker. Dentro do compose o treino usa `http://mlflow:<porta>` automaticamente. Se mudar `MLFLOW_PORT`, mude aqui também. |
+| `MLFLOW_HOSTNAME` | `localhost` | **Nome** (não IP) do servidor MLflow, usado só quando você roda o código **fora** do Docker. Dentro do compose é o nome do serviço (`mlflow`), definido automaticamente. A URI `http://<nome>:<porta>` é montada em runtime. |
+| `API_PORT` | `8000` | Porta da API. Ela escuta em todas as interfaces; nenhum IP é configurado no `.env`. |
 
+> 🌐 **Nenhum IP no `.env`:** endereços de máquina não são configurados à mão.
+> A API escuta em todas as interfaces e o sistema resolve o IP em runtime. Em
+> **ambiente local** acesse tudo por **`localhost`**. Em **produção/testes via
+> API**, use o **IP do servidor informado pelo administrador de rede**
+> (ex.: `http://<IP-DO-SERVIDOR>:8000/predict`).
+>
 > 🔒 **Segurança do MLflow:** o servidor **não tem autenticação**. Por isso a
-> UI é publicada apenas em `127.0.0.1`. **Não** use `MLFLOW_HOST=0.0.0.0` em
-> rede compartilhada ou na internet sem colocar um proxy reverso com
-> autenticação/TLS na frente. Além disso, o `docker-compose.yml` restringe os
-> *hosts* aceitos pelo servidor (`--allowed-hosts`) a `mlflow`, `localhost` e
-> `127.0.0.1`; se você acessar por outro nome/IP, inclua-o nessa lista.
+> UI é publicada apenas no loopback da máquina (só `localhost`) e **não** deve
+> ser aberta à rede sem um proxy reverso com autenticação/TLS na frente. O
+> `docker-compose.yml` também restringe os *hosts* aceitos (`--allowed-hosts`)
+> a `mlflow` e `localhost`. Já a **API** é publicada em todas as interfaces
+> (porta `API_PORT`): em rede compartilhada.
 
 #### 💻 Recursos computacionais
 
@@ -190,13 +197,13 @@ ajuste** conforme a máquina, a rede e a política de segurança:
 
 | Variável | Padrão | Significado |
 |---|---|---|
-| `ALGORITMO` | `random_forest` | `random_forest`, `gradient_boosting` ou `ada_boost`. |
+| `ALGORITMO` | `random_forest` | `random_forest`, `gradient_boosting`, `ada_boost`, `logistic_regression` ou `mlp`. |
 | `MIN_ACCURACY_STAGING` | `0.60` | Acurácia que o modelo precisa **superar** para ir a *staging*. |
 | `MIN_ACCURACY_PRODUCTION` | `0.70` | Acurácia que o modelo precisa **superar** para ir a *production*. |
 | `LIMIAR` | `0.4` | Limiar de decisão: mais baixo = mais recall e menos precisão. |
 | `RANDOM_SEED` | `42` | Semente de todo o pipeline (reprodutibilidade). |
 
-As variáveis `RF_*`, `GB_*` e `ADA_*` são os hiperparâmetros de cada
+As variáveis `RF_*`, `GB_*`, `ADA_*`, `LR_*` e `MLP_*` são os hiperparâmetros de cada
 algoritmo; `MODEL_DESCRIPTION`, `MODEL_USE_CASES`, `MODEL_LIMITATIONS` e
 `MODEL_INFRA_REQUIREMENTS` viram metadados de cada versão no Model Registry.
 
@@ -208,9 +215,14 @@ O container roda como usuário **10001** e grava os datasets processados em
 permissão a esse usuário antes da primeira execução:
 
 ```bash
-mkdir -p data/processed
-sudo chown 10001:10001 data/processed
+mkdir -p data/processed models
+sudo chown 10001:10001 data/processed models
 ```
+
+Além do Model Registry, cada treino grava uma cópia do modelo em `models/`
+no host, como `<modelo>-v<N>.joblib` (ex.: `intention-purchasing-model-v1.joblib`).
+A versão é a maior já existente na pasta mais um; arquivos antigos nunca são
+sobrescritos. Defina a pasta em `MODELS_DIR` no `.env`.
 
 ### 4. Informar o commit Git (rastreabilidade)
 
@@ -254,7 +266,7 @@ docker compose up -d mlflow
 ```
 
 Aguarde o status `healthy` (`docker compose ps`; leva até ~1 min). A interface
-fica em **http://127.0.0.1:5000** (ou o host/porta que você definiu).
+fica em **http://localhost:5000** (ou a porta que você definiu).
 
 ### 2. Rodar o pipeline completo
 
@@ -297,9 +309,65 @@ docker compose down        # mantém o histórico (volume mlflow-data)
 
 ---
 
+## 🌐 API REST (FastAPI)
+
+O serviço `api` roda o **batch uma vez ao iniciar** (`dvc repro`: dados,
+treino, registro e promoção) e depois mantém **só a API** no ar, servindo o
+modelo que está em **production** no Model Registry.
+
+```bash
+docker compose up -d --build api     # sobe o MLflow e a API
+docker compose ps                    # api fica "healthy" depois do batch
+```
+
+A API escuta em todas as interfaces, na porta `API_PORT` (`8000`):
+
+| Ambiente | Endereço |
+|---|---|
+| Local | **http://localhost:8000** |
+| Produção / testes via API | `http://<IP-DO-SERVIDOR>:8000`, com o IP informado pelo administrador de rede |
+
+A documentação interativa fica em `/docs`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /health` | Confirma que a API subiu (`{"status": "ok"}`). |
+| `POST /predict` | Prevê a intenção de compra de **uma sessão** com o modelo em production. |
+
+```bash
+# em produção troque localhost pelo IP do servidor
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{
+  "Administrative": 2, "Administrative_Duration": 40.5, "Informational": 0,
+  "Informational_Duration": 0, "ProductRelated": 15,
+  "ProductRelated_Duration": 600, "BounceRates": 0.01, "ExitRates": 0.03,
+  "PageValues": 25.5, "SpecialDay": 0, "Month": "Nov", "OperatingSystems": 2,
+  "Browser": 2, "Region": 1, "TrafficType": 2,
+  "VisitorType": "Returning_Visitor", "Weekend": false}'
+```
+
+```json
+{
+  "predicao": "Vai comprar",
+  "probabilidade": 0.5759,
+  "timestamp_inicializacao": "2026-12-21T23:43:26.478491Z",
+  "versao_modelo": "4"
+}
+```
+
+- `predicao` usa o `LIMIAR` do `.env`; `versao_modelo` é a versão em
+  production **carregada na inicialização**; `timestamp_inicializacao` é o
+  momento (UTC) em que a API a carregou.
+- Sem modelo em production a API sobe, `/health` responde `ok` e `/predict`
+  responde **503**. Payload fora do contrato (mês inválido, taxa > 1...)
+  responde **422**.
+- O batch avulso continua disponível: `docker compose run --rm treinamento`.
+- Fora do Docker: `poetry run python -m tech_challenge_intention_purchasing.api`.
+
+---
+
 ## 📊 Acompanhando os resultados
 
-### No MLflow (http://127.0.0.1:5000)
+### No MLflow (http://localhost:5000)
 
 1. **Experiments → `intention-purchasing-<algoritmo>`**: uma linha por run,
    com nome descritivo (`rf_n75_d12_v3` = sigla do algoritmo, nº de árvores,
@@ -390,7 +458,7 @@ poetry run flake8 src
 Para rodar o pipeline na sua máquina (com o MLflow do Docker no ar):
 
 ```bash
-poetry run dvc repro            # usa o .env; MLFLOW_TRACKING_URI deve apontar para o MLflow
+poetry run dvc repro            # usa o .env; MLFLOW_HOSTNAME e MLFLOW_PORT apontam para o MLflow
 poetry run dvc metrics show
 ```
 
@@ -409,8 +477,9 @@ poetry run dvc metrics show
 │   │   ├── data_loader.py    # leitura do CSV
 │   │   └── divisao.py        # Amostra, DivisaoDados e divisao treino/teste
 │   ├── preprocessing/        # separacao features/alvo e ColumnTransformer
+│   ├── api/                  # API REST (FastAPI): esquemas, servico, rotas, servidor
 │   ├── model/
-│   │   ├── algoritmos.py     # estrategias: random forest, gradient boosting, adaboost
+│   │   ├── algoritmos.py     # estrategias: random forest, gradient boosting, adaboost, regressao logistica, mlp
 │   │   ├── trainer.py        # monta e treina o Pipeline
 │   │   ├── registrador.py    # runs, metricas, artefatos e modelo no MLflow
 │   │   ├── registro.py       # versoes, aliases e tags do Model Registry
@@ -426,7 +495,7 @@ poetry run dvc metrics show
 ├── tests/unit/               # testes unitarios
 ├── dvc.yaml                  # pipeline: preparar_dados -> treinar_modelo
 ├── Dockerfile                # build multi-stage, usuario nao-root
-├── docker-compose.yml        # servicos mlflow e treinamento
+├── docker-compose.yml        # servicos mlflow, api e treinamento (batch avulso)
 └── .env.example              # modelo das variaveis de ambiente
 ```
 
@@ -453,7 +522,7 @@ poetry run flake8 --max-line-length 79 src tests
 |---|---|---|
 | `defina XXX no .env` ao subir o compose | Variável ausente no `.env` | Compare com o `.env.example` |
 | `Dataset não encontrado em 'data/raw/...'` | CSV ausente ou fora do lugar | Passo 2 da instalação (confira o MD5) |
-| Porta 5000 em uso | Outro serviço na porta | Troque `MLFLOW_PORT` (e `MLFLOW_TRACKING_URI`) |
+| Porta 5000 em uso | Outro serviço na porta | Troque `MLFLOW_PORT` |
 | Treino encerrado sem erro (exit 137) | Falta de memória | Aumente `TREINAMENTO_MEMORY` |
 | `Permission denied` em `data/processed` (Linux) | Pasta sem permissão para o UID 10001 | `sudo chown 10001:10001 data/processed` |
 | Commit aparece como `desconhecido` | `GIT_COMMIT` não definido no build | Passo 4 e `docker compose build` |

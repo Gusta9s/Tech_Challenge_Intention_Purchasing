@@ -7,7 +7,7 @@ name: tech-challenge-intention-purchasing
 
 # Ancora reutilizada: mesma imagem e mesmo endurecimento nos dois servicos.
 x-base: &base
-  image: ${PROJECT_NAME:?defina PROJECT_NAME no .env}:${PROJECT_VERSION:?defina PROJECT_VERSION no .env}
+  image: ${PROJECT_NAME}:${PROJECT_VERSION}
   build:
     context: .
     dockerfile: Dockerfile
@@ -25,33 +25,64 @@ x-base: &base
   init: true
   read_only: true
   tmpfs:
-    - /tmp:rw,noexec,nosuid,size=${TMPFS_SIZE:?defina TMPFS_SIZE no .env}
+    - /tmp:rw,noexec,nosuid,size=${TMPFS_SIZE}
   cap_drop:
     - ALL
   security_opt:
     - no-new-privileges:true
 
+# Ancora reutilizada: o que o batch avulso (treinamento) e a API compartilham.
+x-app: &app
+  <<: *base
+  networks:
+    - rede-mlops
+  # Dentro da rede do compose o MLflow e acessado pelo nome do servico
+  # (o localhost do .env aponta para o proprio container).
+  environment:
+    MLFLOW_HOSTNAME: mlflow
+  # So roda depois que o MLflow estiver saudavel.
+  depends_on:
+    mlflow:
+      condition: service_healthy
+  # O dvc repro grava dvc.lock, .dvc/tmp e reports/ em /app, entao estes servicos
+  # nao usam rootfs somente leitura (o usuario 10001 so escreve em /app: o src/ e
+  # o dvc.yaml pertencem ao root; cap_drop ALL e no-new-privileges continuam).
+  read_only: false
+  volumes:
+    # Datasets processados versionados (_v1, _v2...) gravados no host, onde
+    # o DVC os rastreia. Os arquivos sao criados pelo usuario 10001.
+    - ./${DATA_PROCESSED_DIR}:/app/${DATA_PROCESSED_DIR}
+    # Copia local de cada modelo treinado (<modelo>-v<N>.joblib), gravada
+    # no host alem do Model Registry. Criados pelo usuario 10001.
+    - ./${MODELS_DIR}:/app/${MODELS_DIR}
+  deploy:
+    resources:
+      limits:
+        cpus: ${TREINAMENTO_CPUS}
+        memory: ${TREINAMENTO_MEMORY}
+        pids: ${TREINAMENTO_PIDS}
+
 services:
   # Servidor MLflow: backend (SQLite) e artefatos no volume mlflow-data.
   # Fica ativo em primeiro plano mesmo depois que o batch termina, para
-  # observabilidade (UI em http://${MLFLOW_HOST}:${MLFLOW_PORT}).
+  # observabilidade (UI em http://localhost:${MLFLOW_PORT}).
   mlflow:
     <<: *base
-    # Os valores abaixo sobrescrevem as variaveis MLFLOW_HOST e MLFLOW_PORT do
-    # .env, que no host significam "onde publicar" e aqui "onde escutar".
+    # Dentro do container o servidor escuta em todas as interfaces (0.0.0.0).
     entrypoint:
       - mlflow
       - server
       - --host=0.0.0.0
-      - --port=${MLFLOW_PORT:?defina MLFLOW_PORT no .env}
-      - --workers=${MLFLOW_WORKERS:?defina MLFLOW_WORKERS no .env}
-      - --backend-store-uri=sqlite:///${MLFLOW_DATA_DIR:?defina MLFLOW_DATA_DIR no .env}/mlflow.db
+      - --port=${MLFLOW_PORT}
+      - --workers=${MLFLOW_WORKERS}
+      - --backend-store-uri=sqlite:///${MLFLOW_DATA_DIR}/mlflow.db
       - --artifacts-destination=${MLFLOW_DATA_DIR}/artifacts
-      - --allowed-hosts=mlflow:${MLFLOW_PORT},localhost:${MLFLOW_PORT},127.0.0.1:${MLFLOW_PORT}
+      - --allowed-hosts=mlflow:${MLFLOW_PORT},localhost:${MLFLOW_PORT}
     restart: unless-stopped
-    # Publicada so no endereco do host definido no .env.
+    # Sem autenticacao: publicada apenas no loopback da maquina (acesso por
+    # localhost). Nao e um IP de maquina e nao deve ser aberta a rede.
     ports:
-      - "${MLFLOW_HOST:?defina MLFLOW_HOST no .env}:${MLFLOW_PORT}:${MLFLOW_PORT}"
+      - "127.0.0.1:${MLFLOW_PORT}:${MLFLOW_PORT}"
     networks:
       - rede-mlops
     # MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false vem do .env (o executor de jobs
@@ -61,52 +92,56 @@ services:
     deploy:
       resources:
         limits:
-          cpus: ${MLFLOW_CPUS:?defina MLFLOW_CPUS no .env}
-          memory: ${MLFLOW_MEMORY:?defina MLFLOW_MEMORY no .env}
-          pids: ${MLFLOW_PIDS:?defina MLFLOW_PIDS no .env}
-    # Saudavel somente quando o servidor ja responde. O 127.0.0.1 e o loopback
-    # do proprio container (o healthcheck roda dentro dele).
+          cpus: ${MLFLOW_CPUS}
+          memory: ${MLFLOW_MEMORY}
+          pids: ${MLFLOW_PIDS}
+    # Saudavel somente quando o servidor ja responde. O localhost e o proprio
+    # container (o healthcheck roda dentro dele).
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - import urllib.request; urllib.request.urlopen("http://${MLFLOW_HOST}:${MLFLOW_PORT}${MLFLOW_HEALTH_PATH:?defina MLFLOW_HEALTH_PATH no .env}")
-      interval: ${MLFLOW_HEALTHCHECK_INTERVAL:?defina MLFLOW_HEALTHCHECK_INTERVAL no .env}
-      timeout: ${MLFLOW_HEALTHCHECK_TIMEOUT:?defina MLFLOW_HEALTHCHECK_TIMEOUT no .env}
-      retries: ${MLFLOW_HEALTHCHECK_RETRIES:?defina MLFLOW_HEALTHCHECK_RETRIES no .env}
-      start_period: ${MLFLOW_HEALTHCHECK_START_PERIOD:?defina MLFLOW_HEALTHCHECK_START_PERIOD no .env}
+        - import urllib.request; urllib.request.urlopen("http://localhost:${MLFLOW_PORT}${MLFLOW_HEALTH_PATH}")
+      interval: ${MLFLOW_HEALTHCHECK_INTERVAL}
+      timeout: ${MLFLOW_HEALTHCHECK_TIMEOUT}
+      retries: ${MLFLOW_HEALTHCHECK_RETRIES}
+      start_period: ${MLFLOW_HEALTHCHECK_START_PERIOD}
 
+  # Batch avulso: `dvc repro` (dvc.yaml) prepara os dados, treina, registra no
+  # MLflow e encerra. Fora do `up` (profile batch); rode com
+  # `docker compose run --rm treinamento [estagio]`.
   treinamento:
-    <<: *base
-    networks:
-      - rede-mlops
-    # Dentro da rede do compose o MLflow e acessado pelo nome do servico
-    # (o 127.0.0.1 do .env aponta para o proprio container).
-    environment:
-      MLFLOW_TRACKING_URI: http://mlflow:${MLFLOW_PORT}
-    # So treina depois que o MLflow estiver saudavel.
-    depends_on:
-      mlflow:
-        condition: service_healthy
+    <<: *app
+    profiles:
+      - batch
     restart: "no"
-    # O dvc repro grava dvc.lock, .dvc/tmp e reports/ em /app, entao este servico
-    # nao usa rootfs somente leitura (o usuario 10001 so escreve em /app: o src/ e
-    # o dvc.yaml pertencem ao root; cap_drop ALL e no-new-privileges continuam).
-    read_only: false
-    # Batch: `dvc repro` (dvc.yaml) roda uma vez por `up`: prepara os dados, treina, salva uma
-    # nova versao no volume, registra no MLflow e encerra. O servico mlflow
-    # continua no ar.
-    volumes:
-      # Datasets processados versionados (_v1, _v2...) gravados no host, onde
-      # o DVC os rastreia. Os arquivos sao criados pelo usuario 10001.
-      - ./${DATA_PROCESSED_DIR:?defina DATA_PROCESSED_DIR no .env}:/app/${DATA_PROCESSED_DIR}
-    deploy:
-      resources:
-        limits:
-          cpus: ${TREINAMENTO_CPUS:?defina TREINAMENTO_CPUS no .env}
-          memory: ${TREINAMENTO_MEMORY:?defina TREINAMENTO_MEMORY no .env}
-          pids: ${TREINAMENTO_PIDS:?defina TREINAMENTO_PIDS no .env}
+
+  # API REST (FastAPI): ao iniciar roda o batch uma vez (dvc repro) e depois
+  # mantem so a API no ar, com /health e /predict (modelo em production).
+  api:
+    <<: *app
+    entrypoint:
+      - python
+      - -m
+      - tech_challenge_intention_purchasing.api
+    restart: unless-stopped
+    # Publicada em todas as interfaces da maquina: localhost no ambiente local
+    # e o IP do servidor (informado pelo administrador de rede) em producao.
+    ports:
+      - "${API_PORT}:${API_PORT}"
+    # Saudavel somente depois do batch e da subida do servidor (start_period
+    # cobre o treino). O healthcheck roda dentro do container.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://localhost:${API_PORT}${API_HEALTH_PATH}")
+      interval: ${API_HEALTHCHECK_INTERVAL}
+      timeout: ${API_HEALTHCHECK_TIMEOUT}
+      retries: ${API_HEALTHCHECK_RETRIES}
+      start_period: ${API_HEALTHCHECK_START_PERIOD}
 
 networks:
   # Rede dedicada: o treinamento acessa o MLflow por http://mlflow:<porta>.
