@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import dataclass, fields
-from typing import get_origin
+from typing import Self, get_origin
 
 from dotenv import load_dotenv
 
@@ -221,7 +221,7 @@ class Config:
     mlflow_tags: tuple[str, ...]
 
     @classmethod
-    def from_env(cls) -> Config:
+    def from_env(cls: type[Self]) -> Config:
         """
         Cria a Config lendo o .env.
 
@@ -245,19 +245,38 @@ class Config:
         return cls(**lidos, mlflow_tracking_uri=f"http://{servidor}")
 
     @property
-    def mlflow_experiment(self) -> str:
-        """Experimento do MLflow do algoritmo escolhido."""
+    def mlflow_experiment(self: Self) -> str:
+        """
+        Experimento do MLflow do algoritmo escolhido.
+
+        Returns
+        -------
+        str
+            Nome do experimento do MLflow.
+        """
         return f"{self.mlflow_experiment_name}-{self.algoritmo}"
 
     @property
-    def raw_file_path(self) -> str:
-        """Caminho completo do CSV com os dados brutos."""
+    def raw_file_path(self: Self) -> str:
+        """
+        Caminho completo do CSV com os dados brutos.
+
+        Returns
+        -------
+        str
+            Caminho do CSV com os dados brutos.
+        """
         return os.path.join(self.data_raw_dir, self.raw_file_name)
 
     @property
-    def tags_customizadas(self) -> dict[str, str]:
+    def tags_customizadas(self: Self) -> dict[str, str]:
         """
         Tags customizadas das runs, lidas de MLFLOW_TAGS (chave=valor).
+
+        Returns
+        -------
+        dict[str, str]
+            Tags no formato chave -> valor.
 
         Raises
         ------

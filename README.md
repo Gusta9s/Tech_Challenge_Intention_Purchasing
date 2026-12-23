@@ -462,6 +462,45 @@ poetry run dvc repro            # usa o .env; MLFLOW_HOSTNAME e MLFLOW_PORT apon
 poetry run dvc metrics show
 ```
 
+### 📓 Executando os notebooks (EDA e análise dos modelos) no VS Code
+
+A pasta [notebooks/](notebooks/) traz a análise exploratória (EDA) e o estudo de cada algoritmo, com gráficos e tabelas renderizados direto na interface do VS Code:
+
+| Notebook | Conteúdo |
+|---|---|
+| `01_eda_baseline.ipynb` | Integridade dos dados, EDA, baselines e comparação dos 5 algoritmos |
+| `02` a `06_modelo_*.ipynb` | Random Forest, Gradient Boosting, AdaBoost, Regressão Logística e MLP, com e sem `StandardScaler` (curvas ROC/PR, matrizes de confusão, limiar, sobreajuste, importância das features) |
+
+**Pré-requisitos**
+
+- Python 3.14 e [Poetry](https://python-poetry.org/docs/#installation) instalados.
+- VS Code com as extensões **Python** e **Jupyter** (da Microsoft).
+- Dependências do projeto instaladas com `poetry install`. O `ipykernel` (kernel Jupyter) já faz parte do grupo `dev` do `pyproject.toml` e do `poetry.lock`, então vem junto: não é preciso instalá-lo à parte.
+
+- O dataset `data/raw/online_shoppers_intention.csv` já está no repositório; não precisa de `dvc pull`. Os notebooks localizam a raiz do projeto sozinhos, então funcionam abertos de qualquer pasta do repositório.
+- O MLflow/Docker **não** é necessário para os notebooks.
+
+**Configurando o VS Code para usar o ambiente virtual do Poetry**
+
+1. Peça ao Poetry para criar o ambiente dentro do projeto (fica em `.venv`, que o VS Code detecta automaticamente). Faça isso **antes** do `poetry install`:
+
+   ```bash
+   poetry config virtualenvs.in-project true
+   poetry install
+   ```
+
+   Se o ambiente já existia fora da pasta, descubra o caminho com `poetry env info --path`.
+2. Abra a pasta do projeto no VS Code (`File > Open Folder`).
+3. Pressione `Ctrl+Shift+P`, execute **Python: Select Interpreter** e escolha o interpretador do Poetry (`.venv\Scripts\python.exe` no Windows, `.venv/bin/python` no Linux/macOS). Se ele não aparecer, use *Enter interpreter path...* e informe o caminho de `poetry env info --path`.
+4. Abra um notebook em `notebooks/`. No canto superior direito clique em **Select Kernel > Python Environments** e escolha o mesmo ambiente (`.venv`, Python 3.14).
+
+**Executando**
+
+- Para rodar tudo, clique em **Run All** na barra do notebook; para rodar célula a célula, use `Shift+Enter`. Execute as células **na ordem**, pois as seguintes dependem das anteriores.
+- Gráficos e tabelas aparecem logo abaixo de cada célula. Os notebooks já são versionados com as saídas da última execução, então também podem ser lidos sem rodar nada.
+- Se o kernel não encontrar bibliotecas (`ModuleNotFoundError`), confirme que o kernel selecionado é o do `.venv` e rode `poetry install` novamente.
+- Os notebooks `02` a `06` medem tempos de treino, então `tempo_s` varia um pouco entre execuções; as demais métricas são determinísticas (semente 42).
+
 ---
 
 ## 🗂️ Estrutura do projeto

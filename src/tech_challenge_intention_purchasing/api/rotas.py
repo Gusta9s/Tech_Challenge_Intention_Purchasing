@@ -39,7 +39,14 @@ def obter_servico(request: Request) -> ServicoPredicao:
 
 @router.get("/health", response_model=RespostaSaude)
 def saude() -> RespostaSaude:
-    """Indica que a API subiu e esta respondendo."""
+    """
+    Indica que a API subiu e esta respondendo.
+
+    Returns
+    -------
+    RespostaSaude
+        Resposta indicando que a API esta no ar.
+    """
     return RespostaSaude(status="ok")
 
 
@@ -48,5 +55,19 @@ def prever(
     sessao: SessaoEntrada,
     servico: Annotated[ServicoPredicao, Depends(obter_servico)],
 ) -> RespostaPredicao:
-    """Preve a intencao de compra com o modelo em production."""
+    """
+    Preve a intencao de compra com o modelo em production.
+
+    Parameters
+    ----------
+    sessao : SessaoEntrada
+        Sessao de navegacao a ser avaliada.
+    servico : Annotated[ServicoPredicao, Depends(obter_servico)]
+        Servico de predicao carregado na inicializacao.
+
+    Returns
+    -------
+    RespostaPredicao
+        Predicao legivel e probabilidade da sessao.
+    """
     return servico.prever(sessao)

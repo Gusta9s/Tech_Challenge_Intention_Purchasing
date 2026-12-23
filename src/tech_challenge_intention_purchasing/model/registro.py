@@ -1,5 +1,6 @@
 """Acesso a versoes, aliases e tags do Model Registry."""
 
+from typing import Self
 from mlflow import MlflowClient
 from mlflow.entities.model_registry import RegisteredModel
 from mlflow.exceptions import MlflowException
@@ -36,12 +37,21 @@ class RegistroModelos:
         Nome do modelo no Model Registry.
     """
 
-    def __init__(self, tracking_uri: str, nome_modelo: str) -> None:
-        """Conecta ao Model Registry do MLflow."""
+    def __init__(self: Self, tracking_uri: str, nome_modelo: str) -> None:
+        """
+        Conecta ao Model Registry do MLflow.
+
+        Parameters
+        ----------
+        tracking_uri : str
+            URI do servidor MLflow.
+        nome_modelo : str
+            Nome do modelo no Model Registry.
+        """
         self._cliente = MlflowClient(tracking_uri, tracking_uri)
         self.nome_modelo = nome_modelo
 
-    def versao_do_alias(self, alias: str) -> str | None:
+    def versao_do_alias(self: Self, alias: str) -> str | None:
         """
         Busca a versao que ocupa um alias (staging ou production).
 
@@ -59,7 +69,7 @@ class RegistroModelos:
         versao = modelo.aliases.get(alias) if modelo else None
         return None if versao is None else str(versao)
 
-    def _modelo_registrado(self) -> RegisteredModel | None:
+    def _modelo_registrado(self: Self) -> RegisteredModel | None:
         """
         Busca o modelo registrado.
 
@@ -75,7 +85,7 @@ class RegistroModelos:
                 raise
             return None
 
-    def tags(self, versao: str) -> dict[str, str]:
+    def tags(self: Self, versao: str) -> dict[str, str]:
         """
         Le as tags de uma versao.
 
@@ -91,7 +101,7 @@ class RegistroModelos:
         """
         return self._cliente.get_model_version(self.nome_modelo, versao).tags
 
-    def estagio(self, versao: str) -> str:
+    def estagio(self: Self, versao: str) -> str:
         """
         Le o estagio atual de uma versao.
 
@@ -107,7 +117,7 @@ class RegistroModelos:
         """
         return self.tags(versao).get(TAG_ESTAGIO, SEM_ESTAGIO)
 
-    def acuracia(self, versao: str) -> float:
+    def acuracia(self: Self, versao: str) -> float:
         """
         Le a acuracia no teste gravada na versao durante o treino.
 
@@ -123,7 +133,7 @@ class RegistroModelos:
         """
         return float(self.tags(versao)[TAG_ACURACIA])
 
-    def anotacao(self, versao: str) -> str:
+    def anotacao(self: Self, versao: str) -> str:
         """
         Le a anotacao da ultima transicao de uma versao.
 
@@ -140,7 +150,7 @@ class RegistroModelos:
         chave = f"{TAG_ANOTACAO}{self.estagio(versao)}"
         return self.tags(versao).get(chave, "")
 
-    def soltar_alias(self, versao: str, estagio: str) -> None:
+    def soltar_alias(self: Self, versao: str, estagio: str) -> None:
         """
         Libera o alias do estagio se ele ainda apontar para a versao.
 
@@ -156,7 +166,7 @@ class RegistroModelos:
                 self.nome_modelo, estagio
             )
 
-    def definir_alias(self, versao: str, estagio: str) -> None:
+    def definir_alias(self: Self, versao: str, estagio: str) -> None:
         """
         Faz o alias do estagio apontar para a versao.
 
@@ -172,7 +182,7 @@ class RegistroModelos:
                 self.nome_modelo, estagio, versao
             )
 
-    def gravar_tags(self, versao: str, tags: dict[str, str]) -> None:
+    def gravar_tags(self: Self, versao: str, tags: dict[str, str]) -> None:
         """
         Grava tags em uma versao.
 
@@ -188,7 +198,7 @@ class RegistroModelos:
                 self.nome_modelo, versao, chave, valor
             )
 
-    def descrever_modelo(self, descricao: str) -> None:
+    def descrever_modelo(self: Self, descricao: str) -> None:
         """
         Grava a descricao do modelo registrado.
 
@@ -201,7 +211,7 @@ class RegistroModelos:
             self.nome_modelo, description=descricao
         )
 
-    def descrever_versao(self, versao: str, descricao: str) -> None:
+    def descrever_versao(self: Self, versao: str, descricao: str) -> None:
         """
         Grava a descricao de uma versao.
 
