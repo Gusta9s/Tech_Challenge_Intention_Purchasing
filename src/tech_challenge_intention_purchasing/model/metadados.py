@@ -1,7 +1,7 @@
 """Tags, parametros e descricoes registrados no MLflow."""
 
 import os
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 from tech_challenge_intention_purchasing.config import Config
 from tech_challenge_intention_purchasing.extract_data.divisao import (
@@ -59,17 +59,28 @@ class MontadorMetadados:
     """
 
     def __init__(
-        self,
+        self: Self,
         config: Config,
         estrategia: EstrategiaAlgoritmo,
         versionador_dados: VersionadorArquivo,
     ) -> None:
-        """Guarda a Config, a estrategia e o versionador de dados."""
+        """
+        Guarda a Config, a estrategia e o versionador de dados.
+
+        Parameters
+        ----------
+        config : Config
+            Configuracao da aplicacao.
+        estrategia : EstrategiaAlgoritmo
+            Estrategia do algoritmo escolhido.
+        versionador_dados : VersionadorArquivo
+            Versionador do arquivo de dados.
+        """
         self._config = config
         self._estrategia = estrategia
         self._versionador_dados = versionador_dados
 
-    def tags_run(self) -> dict[str, str]:
+    def tags_run(self: Self) -> dict[str, str]:
         """
         Reune os metadados da run: equipe, commit, timestamp e tags.
 
@@ -88,7 +99,7 @@ class MontadorMetadados:
             **self._tags_ambiente(),
         }
 
-    def _tags_equipe(self) -> dict[str, str]:
+    def _tags_equipe(self: Self) -> dict[str, str]:
         """
         Monta as tags de autoria (a UI do MLflow exibe mlflow.user).
 
@@ -99,7 +110,7 @@ class MontadorMetadados:
         equipe = ", ".join(self._config.team)
         return {"mlflow.user": equipe, "equipe": equipe, "autor": equipe}
 
-    def _tags_execucao(self) -> dict[str, str]:
+    def _tags_execucao(self: Self) -> dict[str, str]:
         """
         Monta as tags de commit (exibida pela UI), data, versao e ambiente.
 
@@ -127,7 +138,7 @@ class MontadorMetadados:
         """
         return {f"env.{k}": v for k, v in versoes_ambiente().items()}
 
-    def tags_dataset(self, divisao: DivisaoDados) -> dict[str, str]:
+    def tags_dataset(self: Self, divisao: DivisaoDados) -> dict[str, str]:
         """
         Marca a run com o tamanho e a versao do dataset usado.
 
@@ -147,7 +158,7 @@ class MontadorMetadados:
             tags["dataset_versao"] = str(processado[1])
         return tags
 
-    def _dataset_processado(self) -> tuple[str, int] | None:
+    def _dataset_processado(self: Self) -> tuple[str, int] | None:
         """
         Localiza a versao mais recente do dataset processado.
 
@@ -161,7 +172,7 @@ class MontadorMetadados:
             return None
         return caminho, self._versionador_dados.versao_de(caminho)
 
-    def parametros_treino(self, divisao: DivisaoDados) -> Parametros:
+    def parametros_treino(self: Self, divisao: DivisaoDados) -> Parametros:
         """
         Reune os parametros do treino para registrar no MLflow.
 
@@ -182,7 +193,7 @@ class MontadorMetadados:
             **self.parametros_dataset(),
         }
 
-    def _parametros_config(self) -> Parametros:
+    def _parametros_config(self: Self) -> Parametros:
         """
         Le da Config os parametros gerais do treino.
 
@@ -219,7 +230,7 @@ class MontadorMetadados:
             "colunas_entrada": divisao.treino.features.shape[1],
         }
 
-    def parametros_dataset(self) -> Parametros:
+    def parametros_dataset(self: Self) -> Parametros:
         """
         Identifica a versao do dataset usado: bruto e processado.
 
@@ -259,7 +270,9 @@ class MontadorMetadados:
             "dataset_processado_sha256": calcular_sha256(caminho),
         }
 
-    def infraestrutura(self, tamanho_mb: float, tempo_treino: float) -> str:
+    def infraestrutura(
+        self: Self, tamanho_mb: float, tempo_treino: float
+    ) -> str:
         """
         Descreve a infraestrutura necessaria, com o que foi medido.
 
@@ -280,7 +293,7 @@ class MontadorMetadados:
             **recursos_computacionais(),
         )
 
-    def versao(self, resumo: ResumoModelo) -> MetadadosVersao:
+    def versao(self: Self, resumo: ResumoModelo) -> MetadadosVersao:
         """
         Monta a descricao e as tags de uma versao do modelo.
 
@@ -298,7 +311,7 @@ class MontadorMetadados:
             self._descricao(resumo, infra), self._tags_modelo(resumo, infra)
         )
 
-    def _descricao(self, resumo: ResumoModelo, infra: str) -> str:
+    def _descricao(self: Self, resumo: ResumoModelo, infra: str) -> str:
         """
         Descreve a versao: treino, casos de uso, limitacoes e infra.
 
@@ -319,7 +332,7 @@ class MontadorMetadados:
             f"\n\nRequisitos de infraestrutura: {infra}"
         )
 
-    def _descricao_treino(self, metricas: dict[str, float]) -> str:
+    def _descricao_treino(self: Self, metricas: dict[str, float]) -> str:
         """
         Resume o treino: algoritmo, dataset, hiperparametros e acuracia.
 
@@ -340,7 +353,9 @@ class MontadorMetadados:
             f"{metricas['teste_accuracy']:.4f}."
         )
 
-    def _tags_modelo(self, resumo: ResumoModelo, infra: str) -> dict[str, str]:
+    def _tags_modelo(
+        self: Self, resumo: ResumoModelo, infra: str
+    ) -> dict[str, str]:
         """
         Reune as tags da versao (as customizadas vem primeiro).
 
@@ -376,7 +391,7 @@ class MontadorMetadados:
         """
         return {f"metrica.{n}": f"{v:.4f}" for n, v in metricas.items()}
 
-    def _tags_documentacao(self, infra: str) -> dict[str, str]:
+    def _tags_documentacao(self: Self, infra: str) -> dict[str, str]:
         """
         Monta as tags de dependencias, casos de uso e limitacoes.
 
@@ -397,7 +412,7 @@ class MontadorMetadados:
             "requisitos_infraestrutura": infra,
         }
 
-    def _tags_origem(self, resumo: ResumoModelo) -> dict[str, str]:
+    def _tags_origem(self: Self, resumo: ResumoModelo) -> dict[str, str]:
         """
         Monta as tags de origem: algoritmo, run, equipe e hash do modelo.
 
@@ -416,7 +431,7 @@ class MontadorMetadados:
             "sha256_modelo": resumo.modelo.sha256,
         }
 
-    def _tags_registro(self) -> dict[str, str]:
+    def _tags_registro(self: Self) -> dict[str, str]:
         """
         Monta as tags do registro: commit, autor do registro e data.
 

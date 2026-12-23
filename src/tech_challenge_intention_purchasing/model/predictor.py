@@ -1,5 +1,6 @@
 """Predicao com o modelo em staging do Model Registry."""
 
+from typing import Self
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -43,9 +44,20 @@ class Preditor:
     """
 
     def __init__(
-        self, tracking_uri: str, promotor: PromotorModelo, limiar: float
+        self: Self, tracking_uri: str, promotor: PromotorModelo, limiar: float
     ) -> None:
-        """Carrega do Model Registry a versao que esta em staging."""
+        """
+        Carrega do Model Registry a versao que esta em staging.
+
+        Parameters
+        ----------
+        tracking_uri : str
+            URI do servidor MLflow.
+        promotor : PromotorModelo
+            Promotor que decide e aplica a promocao de estagios.
+        limiar : float
+            Limiar de decisao entre compra e nao compra.
+        """
         mlflow.set_tracking_uri(tracking_uri)
         self._promotor = promotor
         self._limiar = limiar
@@ -55,11 +67,18 @@ class Preditor:
         self._pipeline = mlflow.sklearn.load_model(self._uri_modelo)
 
     @property
-    def uri_modelo(self) -> str:
-        """URI da versao do modelo carregada do Model Registry."""
+    def uri_modelo(self: Self) -> str:
+        """
+        URI da versao do modelo carregada do Model Registry.
+
+        Returns
+        -------
+        str
+            URI da versao do modelo carregada.
+        """
         return self._uri_modelo
 
-    def prever(self, sessoes: pd.DataFrame) -> pd.DataFrame:
+    def prever(self: Self, sessoes: pd.DataFrame) -> pd.DataFrame:
         """
         Preve a intencao de compra de cada sessao.
 
@@ -79,7 +98,7 @@ class Preditor:
         resultado = {"vai_comprar": previsoes, "probabilidade": probabilidades}
         return pd.DataFrame(resultado, index=sessoes.index)
 
-    def _versao_em_staging(self) -> str:
+    def _versao_em_staging(self: Self) -> str:
         """
         Busca a versao em staging (FileNotFoundError se nao houver).
 
@@ -93,7 +112,7 @@ class Preditor:
             raise FileNotFoundError(MENSAGEM_SEM_STAGING)
         return versao
 
-    def _promover(self) -> None:
+    def _promover(self: Self) -> None:
         """Tenta levar a versao em uso de staging para production."""
         acuracia = self._promotor.registro.acuracia(self._versao)
         self._promotor.avancar_estagio(Candidato(self._versao, acuracia))

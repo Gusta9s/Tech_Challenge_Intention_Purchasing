@@ -10,7 +10,7 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from types import TracebackType
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 import joblib
 import numpy as np
@@ -275,18 +275,36 @@ class Cronometro:
 
     segundos: float = 0.0
 
-    def __enter__(self) -> "Cronometro":
-        """Inicia a contagem."""
+    def __enter__(self: Self) -> "Cronometro":
+        """
+        Inicia a contagem.
+
+        Returns
+        -------
+        Cronometro
+            O proprio cronometro, ja iniciado.
+        """
         self._inicio = time.perf_counter()
         return self
 
     def __exit__(
-        self,
+        self: Self,
         tipo: type[BaseException] | None,
         erro: BaseException | None,
         pilha: TracebackType | None,
     ) -> None:
-        """Encerra a contagem."""
+        """
+        Encerra a contagem.
+
+        Parameters
+        ----------
+        tipo : type[BaseException] or None
+            Tipo da excecao levantada, se houver.
+        erro : BaseException or None
+            Excecao levantada, se houver.
+        pilha : TracebackType or None
+            Traceback da excecao, se houver.
+        """
         self.segundos = time.perf_counter() - self._inicio
 
 

@@ -227,3 +227,4 @@ mlruns/
 
 # Copias locais dos modelos treinados (a fonte oficial e o Model Registry)
 models/*.joblib
+models/baseline/*.joblib

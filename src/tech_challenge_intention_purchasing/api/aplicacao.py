@@ -14,7 +14,19 @@ logger = logging.getLogger(__name__)
 
 
 def _carregar_servico(config: Config) -> ServicoPredicao | None:
-    """Carrega o modelo em production; None se ainda nao houver um."""
+    """
+    Carrega o modelo em production; None se ainda nao houver um.
+
+    Parameters
+    ----------
+    config : Config
+        Configuracao da aplicacao.
+
+    Returns
+    -------
+    ServicoPredicao or None
+        Servico pronto, ou None se nao houver modelo.
+    """
     try:
         return ServicoPredicao.carregar(
             config.mlflow_tracking_uri,
@@ -28,7 +40,19 @@ def _carregar_servico(config: Config) -> ServicoPredicao | None:
 
 @asynccontextmanager
 async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
-    """Carrega o modelo em production quando a API inicia."""
+    """
+    Carrega o modelo em production quando a API inicia.
+
+    Parameters
+    ----------
+    app : FastAPI
+        Aplicacao FastAPI que esta iniciando.
+
+    Yields
+    ------
+    None
+        Cede o controle enquanto a API esta no ar.
+    """
     app.state.servico = _carregar_servico(app.state.config)
     yield
 

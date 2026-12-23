@@ -6,7 +6,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 import mlflow
 import mlflow.data
@@ -78,13 +78,26 @@ class RegistradorMlflow:
     """
 
     def __init__(
-        self,
+        self: Self,
         tracking_uri: str,
         nome_experimento: str,
         nome_modelo: str,
         descricao_modelo: str,
     ) -> None:
-        """Aponta o MLflow para o servidor e guarda os nomes."""
+        """
+        Aponta o MLflow para o servidor e guarda os nomes.
+
+        Parameters
+        ----------
+        tracking_uri : str
+            URI do servidor MLflow.
+        nome_experimento : str
+            Nome do experimento no MLflow.
+        nome_modelo : str
+            Nome do modelo no Model Registry.
+        descricao_modelo : str
+            Descricao do modelo registrado.
+        """
         self._nome_experimento = nome_experimento
         self._nome_modelo = nome_modelo
         self._descricao_modelo = descricao_modelo
@@ -92,7 +105,7 @@ class RegistradorMlflow:
         self._registro = RegistroModelos(tracking_uri, nome_modelo)
 
     @contextmanager
-    def iniciar_run(self, tags: dict[str, str]) -> Iterator[None]:
+    def iniciar_run(self: Self, tags: dict[str, str]) -> Iterator[None]:
         """
         Abre uma run e anexa a ela o log de treino ao terminar.
 
@@ -110,8 +123,15 @@ class RegistradorMlflow:
             yield
 
     @contextmanager
-    def _capturar_log(self) -> Iterator[None]:
-        """Grava o logging em arquivo e o anexa a run, mesmo se falhar."""
+    def _capturar_log(self: Self) -> Iterator[None]:
+        """
+        Grava o logging em arquivo e o anexa a run, mesmo se falhar.
+
+        Yields
+        ------
+        None
+            Cede o controle enquanto o log e capturado.
+        """
         with tempfile.TemporaryDirectory() as pasta:
             caminho = os.path.join(pasta, ARQUIVO_LOG)
             manipulador = self._anexar_log(caminho)
@@ -178,7 +198,7 @@ class RegistradorMlflow:
         """
         mlflow.log_metrics(metricas)
 
-    def registrar_serie(self, nome: str, valores: list[float]) -> None:
+    def registrar_serie(self: Self, nome: str, valores: list[float]) -> None:
         """
         Registra uma metrica que varia por passo (ex.: loss por iteracao).
 
@@ -302,7 +322,7 @@ class RegistradorMlflow:
         mlflow.set_tag("mlflow.runName", nome)
 
     def registrar_modelo(
-        self, modelo: ModeloParaRegistro, metadados: MetadadosVersao
+        self: Self, modelo: ModeloParaRegistro, metadados: MetadadosVersao
     ) -> str:
         """
         Registra o Pipeline no Model Registry com todos os seus metadados.
@@ -321,7 +341,7 @@ class RegistradorMlflow:
         self._anotar_versao(versao, metadados)
         return versao
 
-    def _criar_versao(self, modelo: ModeloParaRegistro) -> str:
+    def _criar_versao(self: Self, modelo: ModeloParaRegistro) -> str:
         """
         Loga o Pipeline e cria uma versao no Model Registry.
 
@@ -338,7 +358,7 @@ class RegistradorMlflow:
         informacoes = mlflow.sklearn.log_model(modelo.pipeline, **opcoes)
         return str(informacoes.registered_model_version)
 
-    def _opcoes_log(self, modelo: ModeloParaRegistro) -> dict:
+    def _opcoes_log(self: Self, modelo: ModeloParaRegistro) -> dict:
         """
         Monta as opcoes do log do modelo (assinatura, exemplo, requisitos).
 
@@ -375,7 +395,9 @@ class RegistradorMlflow:
         saida = modelo.pipeline.predict(modelo.exemplo)
         return mlflow.models.infer_signature(modelo.exemplo, saida)
 
-    def _anotar_versao(self, versao: str, metadados: MetadadosVersao) -> None:
+    def _anotar_versao(
+        self: Self, versao: str, metadados: MetadadosVersao
+    ) -> None:
         """
         Grava a descricao do modelo e a descricao e tags da versao.
 

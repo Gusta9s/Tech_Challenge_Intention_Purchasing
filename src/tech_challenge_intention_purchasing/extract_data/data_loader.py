@@ -1,5 +1,6 @@
 """Leitura do dataset bruto em CSV."""
 
+from typing import Self
 import os
 
 import pandas as pd
@@ -20,11 +21,18 @@ class CarregadorDados:
         Caminho do arquivo CSV.
     """
 
-    def __init__(self, caminho: str) -> None:
-        """Guarda o caminho do CSV."""
+    def __init__(self: Self, caminho: str) -> None:
+        """
+        Guarda o caminho do CSV.
+
+        Parameters
+        ----------
+        caminho : str
+            Caminho do arquivo CSV.
+        """
         self._caminho = caminho
 
-    def carregar(self) -> pd.DataFrame:
+    def carregar(self: Self) -> pd.DataFrame:
         """
         Le o CSV e devolve um DataFrame; falha cedo se ele nao existir.
 

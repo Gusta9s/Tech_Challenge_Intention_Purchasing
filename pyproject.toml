@@ -1,6 +1,6 @@
 [project]
 name = "tech-challenge-intention-purchasing"
-version = "0.1.4"
+version = "0.1.5"
 description = "Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 authors = [
     {name = "Gustavo de Almeida Pacheco",email = "gustavoapacheco@yahoo.com.br"},
@@ -36,7 +36,8 @@ dev = [
     "pep8-naming (>=0.15.1,<0.16.0)",
     "flake8-annotations (>=3.3.1,<4.0.0)",
     "flake8-functions (>=0.1.0,<0.2.0)",
-    "httpx (>=0.29.0,<0.30.0)"
+    "httpx (>=0.29.0,<0.30.0)",
+    "ipykernel (>=6.29.0,<7.0.0)"
 ]
 
 [tool.ruff]

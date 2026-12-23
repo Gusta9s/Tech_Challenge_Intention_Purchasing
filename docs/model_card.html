@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Card — intention-purchasing-model</title>
+<style>
+  :root {
+    --bg: #080808; --card: #121212; --borda: #242424; --rosa: #ED145B;
+    --texto: #F5F5F5; --cinza: #A3A3A3; --cinza-escuro: #6B6B6B; --barra: #3A3A3A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--texto);
+    font: 15px/1.6 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .pagina { max-width: 1080px; margin: 0 auto; padding: 56px 24px 72px; }
+  .marca { width: 48px; height: 3px; background: var(--rosa); margin-bottom: 18px; }
+  .rotulo { color: var(--rosa); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  h1 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; letter-spacing: -.025em; margin: 8px 0 14px; }
+  h1 code { font-size: .62em; vertical-align: middle; }
+  .sub { color: var(--cinza); max-width: 760px; }
+  a { color: var(--texto); text-decoration: underline; text-decoration-color: var(--rosa); text-underline-offset: 3px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 8px; }
+  nav a { text-decoration: none; font-size: 13px; color: var(--cinza); border: 1px solid var(--borda); border-radius: 999px; padding: 4px 12px; }
+  nav a:hover { color: var(--texto); border-color: var(--rosa); }
+  section { margin-top: 56px; }
+  .sec-rotulo { color: var(--rosa); font-size: 12px; font-weight: 700; letter-spacing: .14em; }
+  h2 { font-size: 28px; letter-spacing: -.02em; line-height: 1.15; margin: 4px 0 18px; }
+  h3 { font-size: 15px; margin: 22px 0 10px; color: var(--texto); }
+  h3.topo { margin-top: 0; }
+  p + p { margin-top: 10px; }
+  .nota { margin-top: 12px; color: var(--cinza); font-size: 12.5px; }
+  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 10px; padding: 22px; }
+  .grade { display: grid; gap: 12px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .espaco { margin-top: 12px; }
+  ul.pontos { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  ul.pontos li { padding-left: 16px; position: relative; color: #E2E2E2; }
+  ul.pontos li::before { content: ""; position: absolute; left: 0; top: .68em; width: 6px; height: 6px; background: var(--rosa); border-radius: 50%; }
+  ul.nao li::before { background: transparent; border: 1.5px solid var(--rosa); border-radius: 0; transform: rotate(45deg); width: 6px; height: 6px; }
+  .kpi .valor { font-size: 40px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .kpi .valor.medio { font-size: 30px; }
+  .kpi .nome { color: var(--cinza); font-size: 13px; margin-top: 8px; }
+  .kpi.forte { border-color: var(--rosa); background: linear-gradient(180deg, rgba(237,20,91,.12), var(--card) 70%); }
+  .kpi.forte .valor { color: var(--rosa); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--borda); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--cinza); font-weight: 600; font-size: 12.5px; }
+  tr.rf td { color: var(--rosa); font-weight: 700; }
+  td.k { color: var(--cinza); width: 32%; }
+  table.ficha td { text-align: left; white-space: normal; }
+  .tabela-wrap { overflow-x: auto; }
+  code { font-family: Consolas, "JetBrains Mono", monospace; font-size: .88em; background: #1C1C1C; border: 1px solid var(--borda); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0F0F0F; border: 1px solid var(--borda); border-radius: 8px; padding: 16px; overflow-x: auto; font: 13px/1.6 Consolas, monospace; color: #E2E2E2; }
+  .barras { display: flex; flex-direction: column; gap: 14px; }
+  .linha { display: grid; grid-template-columns: 210px 1fr; gap: 14px; align-items: center; }
+  .linha .nome { font-size: 13px; color: #E2E2E2; }
+  .linha.rf .nome { color: var(--rosa); font-weight: 700; }
+  .pista { display: flex; flex-direction: column; gap: 4px; padding-right: 48px; }
+  .b { height: 10px; border-radius: 2px; background: var(--barra); position: relative; }
+  .b.recall { background: var(--rosa); }
+  .b span { position: absolute; left: calc(100% + 8px); top: -4px; font-size: 11.5px; color: var(--cinza); white-space: nowrap; }
+  .legenda { display: flex; gap: 20px; font-size: 12px; color: var(--cinza); margin-bottom: 16px; }
+  .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .alerta { border-left: 3px solid var(--rosa); padding: 14px 18px; background: #140A0E; border-radius: 0 8px 8px 0; color: #E8E8E8; margin-top: 14px; }
+  .alerta b { color: var(--rosa); }
+  .alerta p + p { margin-top: 10px; }
+  .status { display: inline-block; min-width: 42px; text-align: center; font: 700 12px/1.6 Consolas, monospace; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
+  .s200 { background: #12261A; color: #6FD39A; }
+  .s4xx { background: #2A0F18; color: var(--rosa); }
+  ol.rec { counter-reset: r; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  ol.rec li { counter-increment: r; display: grid; grid-template-columns: 34px 1fr; gap: 10px; }
+  ol.rec li::before { content: counter(r, decimal-leading-zero); color: var(--rosa); font-weight: 800; }
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--borda); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--cinza-escuro); font-size: 12px; }
+  @media (max-width: 860px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g2, .g3 { grid-template-columns: 1fr; } .linha { grid-template-columns: 1fr; gap: 6px; } }
+  @media print { .card, section { break-inside: avoid; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main class="pagina">
+  <div class="marca"></div>
+  <div class="rotulo">FIAP · MLET · Tech Challenge Fase 2 · Model Card</div>
+  <h1>Classificador de intenção de compra<br><code>intention-purchasing-model</code></h1>
+  <p class="sub">
+    Ficha do modelo no formato de Mitchell et al. (2019), <i>Model Cards for Model Reporting</i>.
+    Descreve a versão com alias <code>production</code> no MLflow Model Registry, servida pela API REST.
+    Contexto de negócio no <a href="ml_canvas.html">ML Canvas</a>; evidências no notebook
+    <a href="../notebooks/01_eda_baseline.ipynb">01_eda_baseline.ipynb</a>.
+  </p>
+
+  <nav>
+    <a href="#detalhes">Detalhes</a><a href="#uso">Uso</a><a href="#fatores">Fatores</a>
+    <a href="#dados">Dados</a><a href="#metricas">Métricas</a><a href="#resultados">Resultados</a>
+    <a href="#limitacoes">Limitações</a><a href="#etica">Ética</a>
+    <a href="#evolucoes">Evoluções</a><a href="#api">Como usar</a><a href="#infra">Infraestrutura</a>
+  </nav>
+
+  <section>
+    <div class="grade g4">
+      <div class="card kpi forte"><div class="valor">84,0%</div><div class="nome">Recall — compradores identificados</div></div>
+      <div class="card kpi"><div class="valor">85,4%</div><div class="nome">Acurácia no teste</div></div>
+      <div class="card kpi"><div class="valor">0,925</div><div class="nome">ROC AUC</div></div>
+      <div class="card kpi"><div class="valor">51,9%</div><div class="nome">Precisão</div></div>
+    </div>
+  </section>
+
+  <section id="detalhes">
+    <div class="sec-rotulo">01</div>
+    <h2>Detalhes do modelo</h2>
+    <div class="card tabela-wrap">
+      <table class="ficha">
+        <tr><td class="k">Nome no Registry</td><td><code>intention-purchasing-model</code> (MLflow Model Registry)</td></tr>
+        <tr><td class="k">Versão descrita</td><td>a versão com alias <b><code>production</code></b>, treinada com o algoritmo padrão (run <code>rf_n75_d12_v&lt;N&gt;</code>, experimento <code>intention-purchasing-random_forest</code>). Cada treino cria uma nova versão; o número em uso aparece em <code>versao_modelo</code> na resposta da API.</td></tr>
+        <tr><td class="k">Tipo</td><td>Classificação binária supervisionada</td></tr>
+        <tr><td class="k">Algoritmo</td><td><code>RandomForestClassifier</code> (scikit-learn) em um <code>Pipeline</code> com <code>ColumnTransformer</code></td></tr>
+        <tr><td class="k">Hiperparâmetros</td><td><code>n_estimators=75</code>, <code>max_depth=12</code>, <code>class_weight="balanced"</code>, <code>random_state=42</code></td></tr>
+        <tr><td class="k">Limiar de decisão</td><td>0,4 (<code>LIMIAR</code>)</td></tr>
+        <tr><td class="k">Alternativas no código</td><td>Gradient Boosting, AdaBoost, Regressão Logística e MLP (<code>ALGORITMO</code> no <code>.env</code>)</td></tr>
+        <tr><td class="k">Autores</td><td>Gustavo de Almeida Pacheco, João Victor Menezes — FIAP, MLET, Tech Challenge Fase 2</td></tr>
+        <tr><td class="k">Licença</td><td>MIT</td></tr>
+        <tr><td class="k">Onde o modelo vive</td><td>Fonte oficial: <b>MLflow Model Registry</b>. Cada treino também grava uma cópia local em <code>models/intention-purchasing-model-v&lt;N&gt;.joblib</code> (ignorada pelo Git).</td></tr>
+        <tr><td class="k">Como é servido</td><td>API REST (FastAPI), <code>POST /predict</code>, com a versão em <code>production</code></td></tr>
+        <tr><td class="k">Rastreabilidade</td><td>commit Git, hash SHA-256 do dataset e do modelo, versões das bibliotecas, log de treino e histórico de transições em cada versão</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="uso">
+    <div class="sec-rotulo">02</div>
+    <h2>Uso pretendido</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3 class="topo">Para que serve</h3>
+        <ul class="pontos">
+          <li>Estimar a probabilidade de uma sessão de e-commerce terminar em compra.</li>
+          <li><b>Priorizar</b> remarketing e ofertas (cupons) para sessões com alta propensão.</li>
+          <li>Identificar sessões com risco de abandono.</li>
+          <li>Apoiar análises de funil por perfil de visitante e por mês.</li>
+        </ul>
+        <p class="nota" style="font-size:14px">Usuários: marketing, CRM e analistas de e-commerce, por meio da API.</p>
+      </div>
+      <div class="card">
+        <h3 class="topo">Fora do escopo</h3>
+        <ul class="pontos nao">
+          <li><b>Negar atendimento, ocultar produtos ou cobrar preços diferentes</b> com base na previsão.</li>
+          <li>Aplicar em outra loja ou outro período sem reavaliar (1 loja, 1 ano de dados).</li>
+          <li>Tratar a probabilidade como certeza: ~metade dos "Vai comprar" não compra.</li>
+          <li>Prever janeiro ou abril, meses ausentes do treino (a API recusa esses meses).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="fatores">
+    <div class="sec-rotulo">03</div>
+    <h2>Fatores relevantes</h2>
+    <div class="grade g3">
+      <div class="card kpi"><div class="valor medio">1,6% → 25,4%</div><div class="nome">Conversão de fevereiro a novembro. Janeiro e abril não existem nos dados.</div></div>
+      <div class="card kpi"><div class="valor medio">24,9% × 13,9%</div><div class="nome">Conversão de visitantes novos × recorrentes.</div></div>
+      <div class="card kpi"><div class="valor medio">77,9%</div><div class="nome">das sessões têm <code>PageValues = 0</code>; nelas a conversão é de só 3,9%.</div></div>
+    </div>
+  </section>
+
+  <section id="dados">
+    <div class="sec-rotulo">04</div>
+    <h2>Dados de treino e avaliação</h2>
+    <div class="grade g2">
+      <div class="card tabela-wrap">
+        <table class="ficha">
+          <tr><td class="k">Fonte</td><td>UCI <i>Online Shoppers Purchasing Intention</i> (público)</td></tr>
+          <tr><td class="k">Arquivo</td><td><code>data/raw/online_shoppers_intention.csv</code>, versionado com DVC</td></tr>
+          <tr><td class="k">Tamanho</td><td>12.330 sessões, 17 features + <code>Revenue</code></td></tr>
+          <tr><td class="k">Classe positiva</td><td>1.908 compras (15,5%)</td></tr>
+          <tr><td class="k">Qualidade</td><td>0 nulos; 125 duplicadas (mantidas)</td></tr>
+          <tr><td class="k">Divisão</td><td>80% treino (9.864) / 20% teste (2.466), estratificada, semente 42</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="topo">Pré-processamento (dentro do Pipeline)</h3>
+        <ul class="pontos">
+          <li><code>Month</code> e <code>VisitorType</code>: one-hot com <code>handle_unknown="ignore"</code>.</li>
+          <li><code>Weekend</code>: booleano → 0/1.</li>
+          <li>Demais numéricas: sem transformação. São muito assimétricas, mas modelos de árvore não precisam de escala.</li>
+          <li>Regressão Logística e MLP recebem um <code>StandardScaler</code> adicional.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="metricas">
+    <div class="sec-rotulo">05</div>
+    <h2>Métricas</h2>
+    <div class="card">
+      <ul class="pontos">
+        <li><b>Principal: recall</b> da classe "compra". Perder um comprador custa mais do que oferecer um cupom a quem não compraria.</li>
+        <li><b>Secundárias:</b> precisão, F1, ROC AUC, PR AUC, especificidade, acurácia, MCC e log loss.</li>
+        <li><b>Por que não acurácia:</b> dizer "ninguém compra" já dá 84,5% de acurácia.</li>
+        <li><b>Limiar 0,4:</b> abaixo de 0,5 para favorecer o recall, mantendo a precisão acima de 50%.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="resultados">
+    <div class="sec-rotulo">06</div>
+    <h2>Resultados</h2>
+
+    <div class="grade g2">
+      <div class="card tabela-wrap">
+        <h3 class="topo">Treino × teste (limiar 0,4)</h3>
+        <table>
+          <tr><th>Métrica</th><th>Teste</th><th>Treino</th></tr>
+          <tr class="rf"><td>Recall</td><td>0,840</td><td>0,991</td></tr>
+          <tr><td>Acurácia</td><td>0,854</td><td>0,904</td></tr>
+          <tr><td>Precisão</td><td>0,519</td><td>0,618</td></tr>
+          <tr><td>F1</td><td>0,641</td><td>0,761</td></tr>
+          <tr><td>ROC AUC</td><td>0,925</td><td>0,993</td></tr>
+          <tr><td>PR AUC</td><td>0,716</td><td>0,968</td></tr>
+          <tr><td>Especificidade</td><td>0,857</td><td>0,888</td></tr>
+          <tr><td>Acurácia balanceada</td><td>0,849</td><td>0,939</td></tr>
+          <tr><td>MCC</td><td>0,582</td><td>0,736</td></tr>
+          <tr><td>Log loss</td><td>0,295</td><td>0,191</td></tr>
+        </table>
+        <p class="nota">Fonte: métricas da run no MLflow (iguais às do README). Treino em ~1,6 s, pico de ~340 MB, modelo de ~5 MB.</p>
+      </div>
+      <div class="card tabela-wrap">
+        <h3 class="topo">Sensibilidade ao limiar (teste)</h3>
+        <table>
+          <tr><th>Limiar</th><th>Acurácia</th><th>Recall</th><th>Precisão</th><th>F1</th></tr>
+          <tr><td>0,3</td><td>0,822</td><td>0,880</td><td>0,462</td><td>0,605</td></tr>
+          <tr class="rf"><td>0,4 (adotado)</td><td>0,854</td><td>0,840</td><td>0,519</td><td>0,641</td></tr>
+          <tr><td>0,5</td><td>0,872</td><td>0,770</td><td>0,563</td><td>0,650</td></tr>
+          <tr><td>0,6</td><td>0,886</td><td>0,709</td><td>0,616</td><td>0,659</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <h3>Comparação com baselines e com os outros algoritmos do projeto (teste, limiar 0,4)</h3>
+    <div class="card">
+      <div class="legenda"><span><i style="background:var(--barra)"></i>Acurácia</span><span><i style="background:var(--rosa)"></i>Recall</span></div>
+      <div class="barras">
+        <div class="linha"><div class="nome">Dummy "ninguém compra"</div><div class="pista"><div class="b" style="width:84.5%"><span>0,845</span></div><div class="b recall" style="width:0.4%"><span>0,000</span></div></div></div>
+        <div class="linha"><div class="nome">Regra PageValues &gt; 0</div><div class="pista"><div class="b" style="width:86.9%"><span>0,869</span></div><div class="b recall" style="width:78.0%"><span>0,780</span></div></div></div>
+        <div class="linha"><div class="nome">Árvore de decisão (prof. 5)</div><div class="pista"><div class="b" style="width:82.8%"><span>0,828</span></div><div class="b recall" style="width:86.1%"><span>0,861</span></div></div></div>
+        <div class="linha rf"><div class="nome">Random Forest (este modelo)</div><div class="pista"><div class="b" style="width:85.4%"><span>0,854</span></div><div class="b recall" style="width:84.0%"><span>0,840</span></div></div></div>
+        <div class="linha"><div class="nome">Gradient Boosting</div><div class="pista"><div class="b" style="width:89.5%"><span>0,895</span></div><div class="b recall" style="width:67.0%"><span>0,670</span></div></div></div>
+        <div class="linha"><div class="nome">AdaBoost</div><div class="pista"><div class="b" style="width:84.8%"><span>0,848</span></div><div class="b recall" style="width:85.9%"><span>0,859</span></div></div></div>
+        <div class="linha"><div class="nome">Regressão Logística</div><div class="pista"><div class="b" style="width:78.5%"><span>0,785</span></div><div class="b recall" style="width:83.5%"><span>0,835</span></div></div></div>
+        <div class="linha"><div class="nome">MLP</div><div class="pista"><div class="b" style="width:83.9%"><span>0,839</span></div><div class="b recall" style="width:80.9%"><span>0,809</span></div></div></div>
+      </div>
+    </div>
+
+    <div class="card tabela-wrap espaco">
+      <table>
+        <tr><th>Modelo</th><th>Acurácia</th><th>Recall</th><th>Precisão</th><th>F1</th><th>ROC AUC</th><th>PR AUC</th></tr>
+        <tr><td colspan="7" style="color:var(--cinza);font-size:12px">Baselines</td></tr>
+        <tr><td>Dummy "ninguém compra"</td><td>0,845</td><td>0,000</td><td>0,000</td><td>0,000</td><td>0,500</td><td>0,155</td></tr>
+        <tr><td>Regra <code>PageValues &gt; 0</code></td><td>0,869</td><td>0,780</td><td>0,555</td><td>0,649</td><td>0,833</td><td>0,467</td></tr>
+        <tr><td>Árvore de decisão (prof. 5)</td><td>0,828</td><td>0,861</td><td>0,470</td><td>0,608</td><td>0,909</td><td>0,639</td></tr>
+        <tr><td colspan="7" style="color:var(--cinza);font-size:12px">Algoritmos do projeto (<code>ALGORITMO</code>, hiperparâmetros do <code>.env.example</code>)</td></tr>
+        <tr class="rf"><td>random_forest (padrão)</td><td>0,854</td><td>0,840</td><td>0,519</td><td>0,641</td><td>0,925</td><td>0,716</td></tr>
+        <tr><td>gradient_boosting</td><td>0,895</td><td>0,670</td><td>0,660</td><td>0,665</td><td>0,926</td><td>0,741</td></tr>
+        <tr><td>ada_boost</td><td>0,848</td><td>0,859</td><td>0,505</td><td>0,636</td><td>0,925</td><td>0,694</td></tr>
+        <tr><td>logistic_regression</td><td>0,785</td><td>0,835</td><td>0,406</td><td>0,546</td><td>0,896</td><td>0,626</td></tr>
+        <tr><td>mlp</td><td>0,839</td><td>0,809</td><td>0,489</td><td>0,609</td><td>0,912</td><td>0,693</td></tr>
+      </table>
+    </div>
+    <div class="alerta">
+      <p><b>Leitura:</b> a regra de uma linha <code>PageValues &gt; 0</code> é um baseline forte e tem acurácia, precisão e F1
+      um pouco maiores no limiar 0,4. O modelo ganha em <b>recall</b> (+6 compradores a cada 100) e, principalmente,
+      em <b>ROC AUC e PR AUC</b>: ele ordena as sessões por probabilidade, o que permite ajustar o limiar ao orçamento
+      da campanha. A regra só dá 0 ou 1.</p>
+      <p><b>Por que Random Forest:</b> o Gradient Boosting tem a melhor acurácia, precisão e PR AUC, mas perde 1 em cada 3
+      compradores (recall 0,670). Entre os algoritmos com recall ≥ 0,84, a Random Forest tem a melhor precisão, F1 e PR AUC.</p>
+    </div>
+  </section>
+
+  <section id="limitacoes">
+    <div class="sec-rotulo">07</div>
+    <h2>Limitações conhecidas</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3 class="topo">Dados</h3>
+        <ul class="pontos">
+          <li>Um único e-commerce, um único ano e só 10 meses (sem janeiro e abril); sem validação temporal.</li>
+          <li>Possível <b>vazamento em <code>PageValues</code></b>: calculado a partir de páginas visitadas antes de uma transação. Em tempo real o valor é parcial; o desempenho em produção pode ser menor.</li>
+        </ul>
+        <h3>Modelo</h3>
+        <ul class="pontos">
+          <li><b>Sobreajuste:</b> recall de 0,991 no treino contra 0,840 no teste.</li>
+          <li><b>Precisão ≈ 0,52:</b> cerca de metade das sessões previstas como compra não compra.</li>
+        </ul>
+        <h3>Escala (0,5 CPU e 512 MB)</h3>
+        <ul class="pontos">
+          <li>Em lote: ~130 mil linhas/s; até 250 mil linhas por chamada (pico 473 MB).</li>
+          <li>1 milhão já usa swap; 1,5 milhão é encerrado por falta de memória.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="topo">Contrato de entrada pela API (<code>api/esquemas.py</code>, testado)</h3>
+        <ul class="pontos">
+          <li><span class="status s4xx">422</span>campo faltando; <code>Month</code> fora dos 10 meses do treino (<code>Jan</code>, <code>Apr</code>); <code>VisitorType</code> diferente de <code>Returning_Visitor</code>, <code>New_Visitor</code> ou <code>Other</code>.</li>
+          <li><span class="status s4xx">422</span>contagens ou durações negativas; <code>BounceRates</code>, <code>ExitRates</code> ou <code>SpecialDay</code> fora de 0 a 1.</li>
+          <li><span class="status s200">200</span><b>sem limite superior</b>: valores extremos (ex.: <code>PageValues=1e12</code>, <code>Browser=999</code>) geram probabilidade sem aviso. Campos extras são ignorados.</li>
+          <li>Uma sessão por chamada.</li>
+        </ul>
+        <h3>Contrato no uso em lote (<code>Preditor</code>, sem validação)</h3>
+        <ul class="pontos">
+          <li>Coluna faltando gera erro; colunas extras e ordem diferente são aceitas.</li>
+          <li><code>Weekend</code> precisa ser booleano ou 0/1 (texto <code>"True"</code> falha); lote vazio falha.</li>
+          <li>Mês ou <code>VisitorType</code> novos são ignorados no one-hot; valores negativos ou extremos geram probabilidade sem aviso.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="alerta">
+      <p><b>Promoção:</b> usa acurácia (&gt; 0,60 para staging e &gt; 0,70 para production, além de ser melhor que a versão atual).
+      Como "ninguém compra" já tem 0,845, esses pisos só barram modelos piores que um chute; o ganho real é medido pela
+      comparação com os baselines.</p>
+      <p><b>API:</b> carrega a versão em <code>production</code> só na inicialização (<code>timestamp_inicializacao</code>); um treino
+      avulso que promova outra versão só é servido depois que a API reiniciar. Cada subida da API roda o batch e cria uma nova versão.</p>
+      <p><b>Preditor:</b> usa a versão em <code>staging</code>; quando a versão sobe direto para <code>production</code>, o alias
+      <code>staging</code> fica vazio até um novo treino.</p>
+    </div>
+  </section>
+
+  <section id="etica">
+    <div class="sec-rotulo">08</div>
+    <h2>Considerações éticas</h2>
+    <div class="card">
+      <ul class="pontos">
+        <li><b>Sem dados pessoais:</b> não há nome, e-mail, idade, gênero ou localização precisa (<code>Region</code> é um código anônimo).</li>
+        <li><b>Viés indireto:</b> <code>Region</code>, <code>Browser</code> e <code>OperatingSystems</code> podem se correlacionar com renda ou localização. Diferenciar preço ou atendimento pela previsão pode gerar tratamento desigual; por isso esse uso está fora do escopo.</li>
+        <li><b>Transparência:</b> a importância das features é registrada em cada run (<code>importancia_features.csv</code>).</li>
+        <li><b>Privacidade:</b> em produção, os dados de navegação devem seguir a LGPD (consentimento de cookies e finalidade declarada).</li>
+        <li><b>Segurança:</b> o MLflow não tem autenticação e fica só em <code>localhost</code>; a API é publicada em todas as interfaces e, em rede compartilhada, deve ficar atrás de um proxy com autenticação/TLS.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="evolucoes">
+    <div class="sec-rotulo">09</div>
+    <h2>Evoluções futuras <span style="color:var(--cinza);font-weight:400;font-size:.6em">(fora do escopo desta entrega)</span></h2>
+    <div class="card">
+      <ol class="rec">
+        <li><span>Usar o <b>recall</b> também como critério de promoção no Registry.</span></li>
+        <li><span>Validar <code>PageValues</code> com dados coletados <b>durante</b> a sessão antes de usar em tempo real.</span></li>
+        <li><span>Coletar ao menos 12 meses e fazer validação temporal (treinar no passado, testar no futuro).</span></li>
+        <li><span>Definir limites superiores para as entradas da API.</span></li>
+        <li><span>Reduzir o sobreajuste da Random Forest e reavaliar as alternativas no MLflow.</span></li>
+        <li><span>Registrar as previsões da API e monitorar recall, precisão e drift de <code>PageValues</code>, <code>ExitRates</code> e <code>Month</code>.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="api">
+    <div class="sec-rotulo">10</div>
+    <h2>Como usar</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3 class="topo">API REST (forma principal)</h3>
+        <ul class="pontos">
+          <li><code>GET /health</code> → <code>{"status": "ok"}</code>.</li>
+          <li><code>POST /predict</code> com <b>uma sessão</b> (17 campos, sem <code>Revenue</code>).</li>
+          <li>Resposta: <code>predicao</code> (<code>"Vai comprar"</code> / <code>"Nao vai comprar"</code>, limiar 0,4), <code>probabilidade</code>, <code>versao_modelo</code> e <code>timestamp_inicializacao</code>.</li>
+          <li>Sem modelo em production → <b>503</b>; payload fora do contrato → <b>422</b>.</li>
+          <li>Documentação interativa em <code>http://localhost:8000/docs</code>.</li>
+        </ul>
+        <h3>Em lote (biblioteca)</h3>
+        <ul class="pontos">
+          <li>Classe <code>Preditor</code> (<code>model/predictor.py</code>): recebe um <code>DataFrame</code> e devolve <code>vai_comprar</code> (0/1) e <code>probabilidade</code>, usando a versão em <code>staging</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+<pre>curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" -d '{
+  "Administrative": 2, "Administrative_Duration": 40.5,
+  "Informational": 0, "Informational_Duration": 0,
+  "ProductRelated": 15, "ProductRelated_Duration": 600,
+  "BounceRates": 0.01, "ExitRates": 0.03,
+  "PageValues": 25.5, "SpecialDay": 0, "Month": "Nov",
+  "OperatingSystems": 2, "Browser": 2, "Region": 1,
+  "TrafficType": 2, "VisitorType": "Returning_Visitor",
+  "Weekend": false}'</pre>
+        <p class="nota">Exemplo do README. Em produção, troque <code>localhost</code> pelo IP do servidor.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="infra">
+    <div class="sec-rotulo">11</div>
+    <h2>Infraestrutura e reprodução</h2>
+    <div class="grade g2">
+      <div class="card">
+        <ul class="pontos">
+          <li>Python 3.14 com as dependências do <code>pyproject.toml</code>, incluindo FastAPI e Uvicorn (versões do modelo nas tags <code>env.*</code> e <code>dependencias</code>).</li>
+          <li>Mínimo de <b>0,5 CPU e 512 MB</b> (≈ 290 MB só para carregar MLflow e modelo); modelo de ~5 MB. O container da API usa esses limites (<code>TREINAMENTO_*</code>).</li>
+          <li>Acesso ao servidor MLflow (Model Registry) para baixar a versão.</li>
+          <li>API na porta <code>API_PORT</code> (8000).</li>
+        </ul>
+      </div>
+      <div class="card">
+<pre>docker compose up -d --build api
+# sobe o MLflow, roda o batch e serve a API
+
+docker compose run --rm treinamento
+# batch avulso: preparar_dados -&gt; treinar_modelo</pre>
+        <p class="nota">MLflow em <code>http://localhost:5000</code> (experimento <code>intention-purchasing-random_forest</code>); API em <code>http://localhost:8000</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Intenção de compra · FIAP · MLET</span>
+    <span>Fonte: <a href="model_card.md">model_card.md</a> · Mitchell et al. (2019)</span>
+  </footer>
+</main>
+</body>
+</html>

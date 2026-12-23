@@ -55,7 +55,7 @@ RUN .venv/bin/dvc init --no-scm \
 FROM python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS runtime
 
 ARG PROJECT_NAME="tech-challenge-intention-purchasing"
-ARG PROJECT_VERSION="0.1.4"
+ARG PROJECT_VERSION="0.1.5"
 ARG PROJECT_DESCRIPTION="Sistema preditivo de analise de propensao de compra de usuarios em uma plataforma de e-commerce"
 
 LABEL org.opencontainers.image.title="${PROJECT_NAME}" \

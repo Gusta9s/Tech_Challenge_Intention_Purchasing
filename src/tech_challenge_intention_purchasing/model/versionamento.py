@@ -1,5 +1,6 @@
 """Versionamento de arquivos gerados."""
 
+from typing import Self
 import os
 import re
 
@@ -24,9 +25,20 @@ class VersionadorArquivo:
     """
 
     def __init__(
-        self, diretorio: str, nome_arquivo: str, separador: str = "_v"
+        self: Self, diretorio: str, nome_arquivo: str, separador: str = "_v"
     ) -> None:
-        """Monta o padrao de nome das versoes do arquivo."""
+        """
+        Monta o padrao de nome das versoes do arquivo.
+
+        Parameters
+        ----------
+        diretorio : str
+            Pasta onde as versoes do arquivo ficam.
+        nome_arquivo : str
+            Nome base do arquivo versionado.
+        separador : str
+            Separador entre o nome e o numero da versao.
+        """
         self._diretorio = diretorio
         self._separador = separador
         self._nome, self._extensao = os.path.splitext(nome_arquivo)
@@ -35,7 +47,7 @@ class VersionadorArquivo:
             rf"{re.escape(self._extensao)}$"
         )
 
-    def _versoes_existentes(self) -> list[int]:
+    def _versoes_existentes(self: Self) -> list[int]:
         """
         Lista as versoes ja salvas no diretorio.
 
@@ -52,7 +64,7 @@ class VersionadorArquivo:
         )
         return [int(m.group(1)) for m in correspondencias if m]
 
-    def _caminho(self, versao: int) -> str:
+    def _caminho(self: Self, versao: int) -> str:
         """
         Monta o caminho do arquivo de uma versao.
 
@@ -71,7 +83,7 @@ class VersionadorArquivo:
             f"{self._nome}{self._separador}{versao}{self._extensao}",
         )
 
-    def versao_de(self, caminho: str) -> int:
+    def versao_de(self: Self, caminho: str) -> int:
         """
         Extrai o numero da versao do nome de um arquivo versionado.
 
@@ -87,7 +99,7 @@ class VersionadorArquivo:
         """
         return int(self._casar(caminho).group(1))
 
-    def _casar(self, caminho: str) -> re.Match:
+    def _casar(self: Self, caminho: str) -> re.Match:
         """
         Aplica o padrao de versao ao nome (ValueError se nao seguir).
 
@@ -106,7 +118,7 @@ class VersionadorArquivo:
             raise ValueError(f"'{caminho}' nao e um modelo versionado.")
         return correspondencia
 
-    def caminho_mais_recente(self) -> str | None:
+    def caminho_mais_recente(self: Self) -> str | None:
         """
         Retorna o caminho da versao mais recente.
 
@@ -118,7 +130,7 @@ class VersionadorArquivo:
         versoes = self._versoes_existentes()
         return self._caminho(max(versoes)) if versoes else None
 
-    def reservar_proxima_versao(self) -> str:
+    def reservar_proxima_versao(self: Self) -> str:
         """
         Reserva o arquivo da proxima versao e retorna o seu caminho.
 

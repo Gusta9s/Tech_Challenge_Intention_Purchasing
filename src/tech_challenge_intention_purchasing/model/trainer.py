@@ -1,5 +1,6 @@
 """Montagem e treino do Pipeline."""
 
+from typing import Self
 import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
@@ -27,16 +28,25 @@ class Treinador:
     """
 
     def __init__(
-        self,
+        self: Self,
         preprocessador: Preprocessador,
         estrategia: EstrategiaAlgoritmo,
     ) -> None:
-        """Guarda o preprocessador e a estrategia do algoritmo."""
+        """
+        Guarda o preprocessador e a estrategia do algoritmo.
+
+        Parameters
+        ----------
+        preprocessador : Preprocessador
+            Preprocessador das features.
+        estrategia : EstrategiaAlgoritmo
+            Estrategia do algoritmo escolhido.
+        """
         self._preprocessador = preprocessador
         self._estrategia = estrategia
         self._pipeline: Pipeline | None = None
 
-    def _criar_pipeline(self) -> Pipeline:
+    def _criar_pipeline(self: Self) -> Pipeline:
         """
         Cria um Pipeline novo, ainda nao treinado.
 
@@ -54,7 +64,7 @@ class Treinador:
         etapas.append(("modelo", self._estrategia.criar()))
         return Pipeline(etapas)
 
-    def _verificar_treinado(self) -> None:
+    def _verificar_treinado(self: Self) -> None:
         """
         Garante que treinar() foi chamado antes de usar o modelo.
 
@@ -68,7 +78,7 @@ class Treinador:
                 "O modelo ainda nao foi treinado. Chame treinar() antes."
             )
 
-    def treinar(self, amostra: Amostra) -> Pipeline:
+    def treinar(self: Self, amostra: Amostra) -> Pipeline:
         """
         Treina o Pipeline, guarda no objeto e o retorna.
 
@@ -87,7 +97,7 @@ class Treinador:
         self._pipeline = modelo.fit(amostra.features, amostra.alvo, **peso)
         return self._pipeline
 
-    def prever_proba(self, features: pd.DataFrame) -> np.ndarray:
+    def prever_proba(self: Self, features: pd.DataFrame) -> np.ndarray:
         """
         Retorna a probabilidade de compra (classe 1) de cada linha.
 

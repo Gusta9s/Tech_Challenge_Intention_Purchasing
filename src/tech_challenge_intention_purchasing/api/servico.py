@@ -1,5 +1,6 @@
 """Servico de predicao com o modelo em production do Model Registry."""
 
+from typing import Self
 from datetime import UTC, datetime
 
 import mlflow
@@ -42,8 +43,21 @@ class ServicoPredicao:
         Limiar de decisao para classificar uma sessao como compradora.
     """
 
-    def __init__(self, pipeline: Pipeline, versao: str, limiar: float) -> None:
-        """Guarda o modelo e registra o momento da inicializacao (UTC)."""
+    def __init__(
+        self: Self, pipeline: Pipeline, versao: str, limiar: float
+    ) -> None:
+        """
+        Guarda o modelo e registra o momento da inicializacao (UTC).
+
+        Parameters
+        ----------
+        pipeline : Pipeline
+            Pipeline treinado (preprocessador e modelo).
+        versao : str
+            Versao do modelo carregada do registry.
+        limiar : float
+            Limiar de decisao entre compra e nao compra.
+        """
         self._pipeline = pipeline
         self._limiar = limiar
         self.versao = versao
@@ -51,10 +65,24 @@ class ServicoPredicao:
 
     @classmethod
     def carregar(
-        cls, tracking_uri: str, nome_modelo: str, limiar: float
+        cls: type[Self], tracking_uri: str, nome_modelo: str, limiar: float
     ) -> "ServicoPredicao":
         """
         Baixa do Model Registry a versao que esta em production.
+
+        Parameters
+        ----------
+        tracking_uri : str
+            URI do servidor MLflow.
+        nome_modelo : str
+            Nome do modelo no Model Registry.
+        limiar : float
+            Limiar de decisao entre compra e nao compra.
+
+        Returns
+        -------
+        ServicoPredicao
+            Servico com o modelo que esta em production.
 
         Raises
         ------
@@ -69,9 +97,14 @@ class ServicoPredicao:
         modelo = RegistradorMlflow.carregar_modelo(nome_modelo, versao)
         return cls(modelo, versao, limiar)
 
-    def prever(self, sessao: SessaoEntrada) -> RespostaPredicao:
+    def prever(self: Self, sessao: SessaoEntrada) -> RespostaPredicao:
         """
         Preve a intencao de compra de uma sessao.
+
+        Parameters
+        ----------
+        sessao : SessaoEntrada
+            Sessao de navegacao a ser avaliada.
 
         Returns
         -------
