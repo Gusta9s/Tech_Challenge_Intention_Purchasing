@@ -1,5 +1,6 @@
 """Ponto de entrada: preparo de dados, treino, registro e promocao."""
 
+from typing import Self
 import argparse
 import json
 import logging
@@ -79,15 +80,28 @@ class PipelineTreinamento:
         Configuracoes do projeto.
     """
 
-    def __init__(self, config: Config) -> None:
-        """Cria os componentes de dados, de modelo e de MLflow."""
+    def __init__(self: Self, config: Config) -> None:
+        """
+        Cria os componentes de dados, de modelo e de MLflow.
+
+        Parameters
+        ----------
+        config : Config
+            Configuracao da aplicacao.
+        """
         self._config = config
         self._criar_componentes_de_dados(config)
         self._criar_componentes_de_modelo(config)
         self._criar_componentes_de_mlflow(config)
 
-    def _criar_componentes_de_dados(self, config: Config) -> None:
-        """Cria o preprocessador, o divisor e os versionadores."""
+    def _criar_componentes_de_dados(self: Self, config: Config) -> None:
+        """Cria o preprocessador, o divisor e os versionadores.
+
+        Parameters
+        ----------
+        config : Config
+            Configuracoes do projeto.
+        """
         self._preprocessador = Preprocessador(
             config.target, config.colunas_categoricas, config.colunas_booleanas
         )
@@ -101,7 +115,7 @@ class PipelineTreinamento:
             separador="-v",
         )
 
-    def _criar_componentes_de_modelo(self, config: Config) -> None:
+    def _criar_componentes_de_modelo(self: Self, config: Config) -> None:
         """
         Cria a estrategia do algoritmo, o treinador e o avaliador.
 
@@ -114,7 +128,7 @@ class PipelineTreinamento:
         self._treinador = Treinador(self._preprocessador, self._estrategia)
         self._avaliador = AvaliadorModelo(config.limiar)
 
-    def _criar_componentes_de_mlflow(self, config: Config) -> None:
+    def _criar_componentes_de_mlflow(self: Self, config: Config) -> None:
         """
         Cria o registrador, o registro de modelos e os metadados.
 
@@ -135,7 +149,7 @@ class PipelineTreinamento:
             config, self._estrategia, self._versionador_dados
         )
 
-    def executar(self) -> dict[str, float]:
+    def executar(self: Self) -> dict[str, float]:
         """
         Roda o fluxo completo: prepara os dados e treina o modelo.
 
@@ -147,7 +161,7 @@ class PipelineTreinamento:
         self.preparar_dados()
         return self.treinar()
 
-    def preparar_dados(self) -> None:
+    def preparar_dados(self: Self) -> None:
         """Etapa de dados: carrega o CSV bruto e salva o dataset processado."""
         amostra = self._carregar_amostra()
         processado = self._preprocessador.gerar_dataset_processado(amostra)
@@ -155,7 +169,7 @@ class PipelineTreinamento:
         processado.to_csv(caminho, index=False)
         logger.info("Dataset processado salvo em %s", caminho)
 
-    def treinar(self) -> dict[str, float]:
+    def treinar(self: Self) -> dict[str, float]:
         """
         Etapa de modelo: treina, avalia, registra e promove no MLflow.
 
@@ -170,7 +184,7 @@ class PipelineTreinamento:
         self._salvar_metricas(metricas)
         return metricas
 
-    def _executar_run(self, divisao: DivisaoDados) -> dict[str, float]:
+    def _executar_run(self: Self, divisao: DivisaoDados) -> dict[str, float]:
         """
         Roda as etapas do treino dentro da run aberta e mede o tempo.
 
@@ -191,7 +205,7 @@ class PipelineTreinamento:
         self._registrar_recursos(resultado, total.segundos)
         return metricas
 
-    def _logar_configuracao(self) -> None:
+    def _logar_configuracao(self: Self) -> None:
         """Registra no log o algoritmo e o modelo do Model Registry."""
         logger.info(
             "Algoritmo selecionado: %s | hiperparametros: %s",
@@ -204,7 +218,7 @@ class PipelineTreinamento:
             self._registro.nome_modelo,
         )
 
-    def _carregar_amostra(self) -> Amostra:
+    def _carregar_amostra(self: Self) -> Amostra:
         """
         Carrega o CSV bruto e separa features e target.
 
@@ -217,7 +231,7 @@ class PipelineTreinamento:
         dados = CarregadorDados(self._config.raw_file_path).carregar()
         return self._preprocessador.separar_features_target(dados)
 
-    def _salvar_metricas(self, metricas: dict[str, float]) -> None:
+    def _salvar_metricas(self: Self, metricas: dict[str, float]) -> None:
         """
         Grava as metricas do treino em JSON (metrica rastreada pelo DVC).
 
@@ -232,7 +246,7 @@ class PipelineTreinamento:
             json.dump(metricas, arquivo, indent=2)
         logger.info("Metricas salvas em %s", caminho)
 
-    def _registrar_entradas(self, divisao: DivisaoDados) -> None:
+    def _registrar_entradas(self: Self, divisao: DivisaoDados) -> None:
         """
         Registra parametros, versao do dataset, configuracao e ambiente.
 
@@ -250,7 +264,7 @@ class PipelineTreinamento:
         self._registrador.definir_tags(meta.tags_dataset(divisao))
         self._registrar_datasets(divisao)
 
-    def _registrar_datasets(self, divisao: DivisaoDados) -> None:
+    def _registrar_datasets(self: Self, divisao: DivisaoDados) -> None:
         """
         Liga os conjuntos de treino e de teste a run como datasets.
 
@@ -267,7 +281,7 @@ class PipelineTreinamento:
                 self._dataset(amostra), contexto
             )
 
-    def _dataset(self, amostra: Amostra) -> Dataset:
+    def _dataset(self: Self, amostra: Amostra) -> Dataset:
         """
         Monta o dataset (com a coluna alvo) a ser ligado a run.
 
@@ -286,7 +300,7 @@ class PipelineTreinamento:
         nome = os.path.splitext(config.raw_file_name)[0]
         return Dataset(dados, nome, config.raw_file_path, config.target)
 
-    def _treinar(self, divisao: DivisaoDados) -> ResultadoTreino:
+    def _treinar(self: Self, divisao: DivisaoDados) -> ResultadoTreino:
         """
         Treina o modelo, mede o tempo e serializa o resultado.
 
@@ -307,7 +321,7 @@ class PipelineTreinamento:
             pipeline, divisao, relogio.segundos, serializado
         )
 
-    def _avaliar(self, resultado: ResultadoTreino) -> dict[str, float]:
+    def _avaliar(self: Self, resultado: ResultadoTreino) -> dict[str, float]:
         """
         Avalia treino e teste e registra metricas e artefatos no MLflow.
 
@@ -328,7 +342,9 @@ class PipelineTreinamento:
         self._avaliacao.registrar(resultado)
         return {**treino, **teste}
 
-    def _metricas_de(self, prefixo: str, amostra: Amostra) -> dict[str, float]:
+    def _metricas_de(
+        self: Self, prefixo: str, amostra: Amostra
+    ) -> dict[str, float]:
         """
         Calcula as metricas de um conjunto, prefixadas, e as registra no log.
 
@@ -349,7 +365,7 @@ class PipelineTreinamento:
         return prefixadas
 
     def _registrar_modelo(
-        self, resultado: ResultadoTreino, metricas: dict[str, float]
+        self: Self, resultado: ResultadoTreino, metricas: dict[str, float]
     ) -> None:
         """
         Registra o modelo no Model Registry e valida sua promocao.
@@ -366,12 +382,17 @@ class PipelineTreinamento:
         self._salvar_modelo_local(resultado.pipeline)
         self._promover(versao, resultado)
 
-    def _salvar_modelo_local(self, pipeline: Pipeline) -> str:
+    def _salvar_modelo_local(self: Self, pipeline: Pipeline) -> str:
         """
         Salva a copia local do modelo em <modelo>-v<N>.joblib.
 
         A versao e a maior da pasta mais um (nunca sobrescreve); a fonte
         oficial do modelo continua sendo o Model Registry.
+
+        Parameters
+        ----------
+        pipeline : Pipeline
+            Pipeline treinado (preprocessador e modelo).
 
         Returns
         -------
@@ -384,7 +405,7 @@ class PipelineTreinamento:
         return caminho
 
     def _resumir(
-        self, resultado: ResultadoTreino, metricas: dict[str, float]
+        self: Self, resultado: ResultadoTreino, metricas: dict[str, float]
     ) -> ResumoModelo:
         """
         Reune metricas, modelo serializado, tempo de treino e run.
@@ -403,7 +424,9 @@ class PipelineTreinamento:
             metricas, resultado.serializado, resultado.segundos, run_id
         )
 
-    def _para_registro(self, resultado: ResultadoTreino) -> ModeloParaRegistro:
+    def _para_registro(
+        self: Self, resultado: ResultadoTreino
+    ) -> ModeloParaRegistro:
         """
         Prepara o pipeline, o exemplo de entrada e os requisitos pip.
 
@@ -421,7 +444,7 @@ class PipelineTreinamento:
             resultado.pipeline, exemplo, requisitos_modelo()
         )
 
-    def _promover(self, versao: str, resultado: ResultadoTreino) -> None:
+    def _promover(self: Self, versao: str, resultado: ResultadoTreino) -> None:
         """
         Nomeia a run, valida a promocao do modelo e marca o estagio.
 
@@ -439,7 +462,7 @@ class PipelineTreinamento:
         tags = {"versao_modelo": versao, **self._tags_estagio(versao)}
         self._registrador.definir_tags(tags)
 
-    def _tags_estagio(self, versao: str) -> dict[str, str]:
+    def _tags_estagio(self: Self, versao: str) -> dict[str, str]:
         """
         Le o estagio da versao e a sua anotacao para marcar a run.
 
@@ -457,7 +480,7 @@ class PipelineTreinamento:
             "anotacao_estagio": self._registro.anotacao(versao),
         }
 
-    def _criar_promotor(self, divisao: DivisaoDados) -> PromotorModelo:
+    def _criar_promotor(self: Self, divisao: DivisaoDados) -> PromotorModelo:
         """
         Cria o promotor que revalida versoes nos dados de teste atuais.
 
@@ -478,7 +501,7 @@ class PipelineTreinamento:
             lambda versao: self._reavaliar(versao, divisao),
         )
 
-    def _reavaliar(self, versao: str, divisao: DivisaoDados) -> float:
+    def _reavaliar(self: Self, versao: str, divisao: DivisaoDados) -> float:
         """
         Calcula de novo a acuracia de uma versao ja registrada.
 
@@ -500,7 +523,7 @@ class PipelineTreinamento:
         return accuracy_score(divisao.teste.alvo, previstas)
 
     def _registrar_recursos(
-        self, resultado: ResultadoTreino, total: float
+        self: Self, resultado: ResultadoTreino, total: float
     ) -> None:
         """
         Registra tempos, tamanho do modelo e pico de memoria.

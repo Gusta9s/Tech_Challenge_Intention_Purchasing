@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 from tech_challenge_intention_purchasing.model.rastreabilidade import (
     momento_execucao,
@@ -65,7 +65,7 @@ class PassoPromocao(NamedTuple):
     perdedor: str
 
     def decidir(
-        self, candidato: Candidato, ocupante: Candidato | None
+        self: Self, candidato: Candidato, ocupante: Candidato | None
     ) -> Decisao:
         """
         Decide o estagio do candidato frente ao minimo e ao ocupante.
@@ -85,7 +85,7 @@ class PassoPromocao(NamedTuple):
             return self._perdeu(candidato, ocupante)
         return Decisao(self.origem, self.destino, self._criterio(candidato))
 
-    def _criterio(self, candidato: Candidato) -> str:
+    def _criterio(self: Self, candidato: Candidato) -> str:
         """
         Escreve a anotacao do criterio de acuracia minima.
 
@@ -104,7 +104,9 @@ class PassoPromocao(NamedTuple):
             f"{candidato.acuracia:.4f} (criterio > {self.minimo:.2f})."
         )
 
-    def _perdeu(self, candidato: Candidato, ocupante: Candidato) -> Decisao:
+    def _perdeu(
+        self: Self, candidato: Candidato, ocupante: Candidato
+    ) -> Decisao:
         """
         Monta a decisao de quem nao supera a versao do destino.
 
@@ -159,14 +161,29 @@ class PromotorModelo:
     """
 
     def __init__(
-        self,
+        self: Self,
         registro: RegistroModelos,
         autor: str,
         acuracia_staging: float,
         acuracia_producao: float,
         acuracia_de: AcuraciaDe,
     ) -> None:
-        """Define o registro, o autor, os criterios e a fonte de acuracia."""
+        """
+        Define o registro, o autor, os criterios e a fonte de acuracia.
+
+        Parameters
+        ----------
+        registro : RegistroModelos
+            Registro de modelos do MLflow.
+        autor : str
+            Autor registrado nas anotacoes de promocao.
+        acuracia_staging : float
+            Acuracia do modelo em staging.
+        acuracia_producao : float
+            Acuracia do modelo em production.
+        acuracia_de : AcuraciaDe
+            Funcao que devolve a acuracia de uma versao.
+        """
         self.registro = registro
         self._autor = autor
         self._acuracia_de = acuracia_de
@@ -179,7 +196,7 @@ class PromotorModelo:
             ),
         }
 
-    def executar(self, versao_nova: str, acuracia_nova: float) -> str:
+    def executar(self: Self, versao_nova: str, acuracia_nova: float) -> str:
         """
         Valida o novo modelo e o que ja estava em staging, nesta ordem.
 
@@ -200,7 +217,7 @@ class PromotorModelo:
             self.avancar_estagio(self._candidato(referencia, novo))
         return self.registro.estagio(versao_nova)
 
-    def avancar_estagio(self, candidato: Candidato) -> str:
+    def avancar_estagio(self: Self, candidato: Candidato) -> str:
         """
         Leva o candidato ao proximo estagio se ele merecer a promocao.
 
@@ -221,7 +238,7 @@ class PromotorModelo:
         self._transicionar(candidato.versao, decisao)
         return decisao.destino
 
-    def _referencia_staging(self, versao_nova: str) -> str | None:
+    def _referencia_staging(self: Self, versao_nova: str) -> str | None:
         """
         Escolhe o modelo que passara por staging -> production.
 
@@ -242,7 +259,7 @@ class PromotorModelo:
             return versao_nova
         return em_staging
 
-    def _candidato(self, versao: str, novo: Candidato) -> Candidato:
+    def _candidato(self: Self, versao: str, novo: Candidato) -> Candidato:
         """
         Monta o candidato de uma versao, reavaliando-a se nao for a nova.
 
@@ -260,7 +277,7 @@ class PromotorModelo:
         return Candidato(versao, self._acuracia_de(versao))
 
     def _ocupante(
-        self, candidato: Candidato, destino: str
+        self: Self, candidato: Candidato, destino: str
     ) -> Candidato | None:
         """
         Busca a versao que ja ocupa o estagio de destino.
@@ -279,7 +296,7 @@ class PromotorModelo:
             return None
         return Candidato(versao, self._acuracia_de(versao))
 
-    def _transicionar(self, versao: str, decisao: Decisao) -> None:
+    def _transicionar(self: Self, versao: str, decisao: Decisao) -> None:
         """
         Move uma versao para o estagio decidido e registra a transicao.
 
@@ -295,7 +312,7 @@ class PromotorModelo:
         self.registro.gravar_tags(versao, self._tags(versao, decisao))
         logger.info("v%s: %s", versao, self._linha(decisao))
 
-    def _arquivar_producao_atual(self, substituta: str) -> None:
+    def _arquivar_producao_atual(self: Self, substituta: str) -> None:
         """
         Manda o modelo em production para archived, mantendo o historico.
 
@@ -309,7 +326,7 @@ class PromotorModelo:
             motivo = f"Substituida pela versao {substituta} em production."
             self._transicionar(atual, Decisao(PRODUCTION, ARCHIVED, motivo))
 
-    def _linha(self, decisao: Decisao) -> str:
+    def _linha(self: Self, decisao: Decisao) -> str:
         """
         Escreve a linha de historico de uma transicao.
 
@@ -326,7 +343,7 @@ class PromotorModelo:
             f"autor={self._autor} | {decisao.anotacao}"
         )
 
-    def _tags(self, versao: str, decisao: Decisao) -> dict[str, str]:
+    def _tags(self: Self, versao: str, decisao: Decisao) -> dict[str, str]:
         """
         Monta as tags de uma transicao: estagio, autor, nota e historico.
 
@@ -342,7 +359,7 @@ class PromotorModelo:
         historico = self._historico(versao, decisao)
         return {**self._tags_estagio(decisao), TAG_HISTORICO: historico}
 
-    def _tags_estagio(self, decisao: Decisao) -> dict[str, str]:
+    def _tags_estagio(self: Self, decisao: Decisao) -> dict[str, str]:
         """
         Monta as tags de estagio, autor, anotacao e (se aprovada) aprovacao.
 
@@ -363,7 +380,7 @@ class PromotorModelo:
             tags |= self._aprovacao()
         return tags
 
-    def _aprovacao(self) -> dict[str, str]:
+    def _aprovacao(self: Self) -> dict[str, str]:
         """
         Monta as tags de aprovacao: quem aprovou e quando.
 
@@ -376,7 +393,7 @@ class PromotorModelo:
             TAG_APROVADO_EM: momento_execucao(),
         }
 
-    def _historico(self, versao: str, decisao: Decisao) -> str:
+    def _historico(self: Self, versao: str, decisao: Decisao) -> str:
         """
         Acrescenta a transicao ao historico ja gravado na versao.
 

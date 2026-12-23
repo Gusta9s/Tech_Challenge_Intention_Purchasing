@@ -1,5 +1,6 @@
 """Estrategias dos algoritmos de classificacao."""
 
+from typing import Self
 import numpy as np
 import pandas as pd
 from sklearn.base import ClassifierMixin
@@ -41,9 +42,20 @@ class EstrategiaAlgoritmo:
     precisa_padronizar: bool = False
 
     def __init__(
-        self, random_state: int, hiperparametros: HiperparametrosAlgoritmo
+        self: Self,
+        random_state: int,
+        hiperparametros: HiperparametrosAlgoritmo,
     ) -> None:
-        """Guarda a semente e os hiperparametros."""
+        """
+        Guarda a semente e os hiperparametros.
+
+        Parameters
+        ----------
+        random_state : int
+            Semente aleatoria do algoritmo.
+        hiperparametros : HiperparametrosAlgoritmo
+            Hiperparametros lidos da configuracao.
+        """
         self._random_state = random_state
         self._hiperparametros = hiperparametros
 
@@ -64,7 +76,7 @@ class EstrategiaAlgoritmo:
         """
         raise NotImplementedError
 
-    def hiperparametros(self) -> HiperparametrosAlgoritmo:
+    def hiperparametros(self: Self) -> HiperparametrosAlgoritmo:
         """
         Retorna os hiperparametros do algoritmo.
 
@@ -75,7 +87,7 @@ class EstrategiaAlgoritmo:
         """
         return dict(self._hiperparametros)
 
-    def nome_descritivo(self) -> str:
+    def nome_descritivo(self: Self) -> str:
         """
         Monta um nome curto que identifica o algoritmo e seus parametros.
 
@@ -88,7 +100,7 @@ class EstrategiaAlgoritmo:
         estimadores = parametros["n_estimators"]
         return f"{self._sigla}_n{estimadores}_d{parametros['max_depth']}"
 
-    def pesos_amostra(self, alvo: pd.Series) -> np.ndarray | None:
+    def pesos_amostra(self: Self, alvo: pd.Series) -> np.ndarray | None:
         """
         Pesos por amostra usados no treino (None = todas valem o mesmo).
 
@@ -104,7 +116,7 @@ class EstrategiaAlgoritmo:
         """
         return None
 
-    def criar(self) -> ClassifierMixin:
+    def criar(self: Self) -> ClassifierMixin:
         """
         Cria um estimador novo, ainda nao treinado.
 
@@ -206,7 +218,7 @@ class AdaBoostEstrategia(EstrategiaAlgoritmo):
             "max_depth": config.ada_max_depth,
         }
 
-    def criar(self) -> AdaBoostClassifier:
+    def criar(self: Self) -> AdaBoostClassifier:
         """
         Cria um AdaBoost novo, ainda nao treinado.
 
@@ -254,7 +266,7 @@ class LogisticRegressionEstrategia(EstrategiaAlgoritmo):
             "max_iter": config.lr_max_iter,
         }
 
-    def nome_descritivo(self) -> str:
+    def nome_descritivo(self: Self) -> str:
         """
         Monta um nome curto que identifica o algoritmo e seus parametros.
 
@@ -266,7 +278,7 @@ class LogisticRegressionEstrategia(EstrategiaAlgoritmo):
         parametros = self._hiperparametros
         return f"{self._sigla}_c{parametros['C']}_{parametros['class_weight']}"
 
-    def criar(self) -> LogisticRegression:
+    def criar(self: Self) -> LogisticRegression:
         """
         Cria uma Regressao Logistica nova, ainda nao treinada.
 
@@ -295,6 +307,11 @@ class MLPEstrategia(EstrategiaAlgoritmo):
         """
         Le da Config os hiperparametros da MLP.
 
+        Parameters
+        ----------
+        config : Config
+            Configuracao da aplicacao.
+
         Returns
         -------
         dict of str to str or int or float
@@ -310,7 +327,7 @@ class MLPEstrategia(EstrategiaAlgoritmo):
             "max_iter": config.mlp_max_iter,
         }
 
-    def nome_descritivo(self) -> str:
+    def nome_descritivo(self: Self) -> str:
         """
         Monta um nome curto que identifica o algoritmo e seus parametros.
 
@@ -326,9 +343,14 @@ class MLPEstrategia(EstrategiaAlgoritmo):
             f"_w{parametros['class_weight']}"
         )
 
-    def pesos_amostra(self, alvo: pd.Series) -> np.ndarray | None:
+    def pesos_amostra(self: Self, alvo: pd.Series) -> np.ndarray | None:
         """
         Calcula o peso de cada amostra a partir de class_weight.
+
+        Parameters
+        ----------
+        alvo : pd.Series
+            Valores reais da classe alvo.
 
         Returns
         -------
@@ -343,7 +365,7 @@ class MLPEstrategia(EstrategiaAlgoritmo):
             return compute_sample_weight("balanced", alvo)
         return np.where(alvo.to_numpy() == 1, float(peso), 1.0)
 
-    def criar(self) -> MLPClassifier:
+    def criar(self: Self) -> MLPClassifier:
         """
         Cria uma MLP nova, ainda nao treinada.
 

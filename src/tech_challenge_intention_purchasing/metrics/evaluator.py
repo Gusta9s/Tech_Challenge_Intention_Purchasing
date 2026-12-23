@@ -1,5 +1,6 @@
 """Metricas de avaliacao do modelo."""
 
+from typing import Self
 from collections.abc import Callable
 from functools import partial
 
@@ -118,12 +119,19 @@ class AvaliadorModelo:
         Limiar de decisao usado para converter probabilidades em classes.
     """
 
-    def __init__(self, limiar: float) -> None:
-        """Guarda o limiar de decisao."""
+    def __init__(self: Self, limiar: float) -> None:
+        """
+        Guarda o limiar de decisao.
+
+        Parameters
+        ----------
+        limiar : float
+            Limiar de decisao entre compra e nao compra.
+        """
         self._limiar = limiar
 
     def calcular_metricas(
-        self, reais: ArrayLike, probabilidades: ArrayLike
+        self: Self, reais: ArrayLike, probabilidades: ArrayLike
     ) -> dict[str, float]:
         """
         Calcula as metricas por classe (com o limiar) e por probabilidade.
@@ -162,7 +170,7 @@ class AvaliadorModelo:
         return {nome: fn(reais, previstos) for nome, fn in metricas.items()}
 
     def gerar_relatorio(
-        self, reais: ArrayLike, probabilidades: ArrayLike
+        self: Self, reais: ArrayLike, probabilidades: ArrayLike
     ) -> str:
         """
         Monta o texto com a matriz de confusao e o relatorio de classificacao.
@@ -182,7 +190,7 @@ class AvaliadorModelo:
             relatorio=classification_report(reais, previsoes),
         )
 
-    def classes_previstas(self, probabilidades: ArrayLike) -> np.ndarray:
+    def classes_previstas(self: Self, probabilidades: ArrayLike) -> np.ndarray:
         """
         Transforma probabilidades em classes 0/1 usando o limiar do avaliador.
 
@@ -247,6 +255,11 @@ class AvaliadorModelo:
 
         Arvores: feature_importances_; regressao logistica: modulo dos
         coeficientes; MLP: media do modulo dos pesos da 1a camada.
+
+        Parameters
+        ----------
+        estimador : object
+            Estimador final do pipeline.
 
         Returns
         -------

@@ -1,6 +1,6 @@
 """Divisao dos dados em treino e teste."""
 
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -32,11 +32,20 @@ class Divisor:
         Semente da divisao, para reproducibilidade.
     """
 
-    def __init__(self, test_size: float, semente: int) -> None:
-        """Guarda a proporcao de teste e a semente."""
+    def __init__(self: Self, test_size: float, semente: int) -> None:
+        """
+        Guarda a proporcao de teste e a semente.
+
+        Parameters
+        ----------
+        test_size : float
+            Proporcao de dados reservada para teste.
+        semente : int
+            Semente aleatoria, para resultados reproduziveis.
+        """
         self._opcoes = {"test_size": test_size, "random_state": semente}
 
-    def dividir(self, amostra: Amostra) -> DivisaoDados:
+    def dividir(self: Self, amostra: Amostra) -> DivisaoDados:
         """
         Divide features e target em treino e teste estratificados.
 

@@ -1,7 +1,7 @@
 """Registro dos artefatos de avaliacao no MLflow."""
 
 import logging
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 import numpy as np
 import pandas as pd
@@ -56,13 +56,22 @@ class RegistroAvaliacao:
     """
 
     def __init__(
-        self, registrador: RegistradorMlflow, avaliador: AvaliadorModelo
+        self: Self, registrador: RegistradorMlflow, avaliador: AvaliadorModelo
     ) -> None:
-        """Guarda o registrador da run e o avaliador."""
+        """
+        Guarda o registrador da run e o avaliador.
+
+        Parameters
+        ----------
+        registrador : RegistradorMlflow
+            Registrador da run no MLflow.
+        avaliador : AvaliadorModelo
+            Avaliador que calcula as metricas do modelo.
+        """
         self._registrador = registrador
         self._avaliador = avaliador
 
-    def registrar(self, resultado: ResultadoTreino) -> None:
+    def registrar(self: Self, resultado: ResultadoTreino) -> None:
         """
         Registra todos os artefatos de avaliacao do resultado.
 
@@ -82,7 +91,9 @@ class RegistroAvaliacao:
             {"sha256_predicoes": hash_valores(probabilidades)}
         )
 
-    def _registrar_relatorio(self, alvo: pd.Series, prob: np.ndarray) -> None:
+    def _registrar_relatorio(
+        self: Self, alvo: pd.Series, prob: np.ndarray
+    ) -> None:
         """
         Registra o relatorio de classificacao no log e como artefato.
 
@@ -99,7 +110,9 @@ class RegistroAvaliacao:
             relatorio, "relatorio_classificacao.txt"
         )
 
-    def _registrar_graficos(self, alvo: pd.Series, prob: np.ndarray) -> None:
+    def _registrar_graficos(
+        self: Self, alvo: pd.Series, prob: np.ndarray
+    ) -> None:
         """
         Registra matriz de confusao, curva ROC e curva precisao x recall.
 
@@ -116,7 +129,7 @@ class RegistroAvaliacao:
         for nome, desenhar in FIGURAS_DE_PROBABILIDADE.items():
             self._registrador.registrar_figura(desenhar(alvo, prob), nome)
 
-    def _registrar_importancia(self, pipeline: Pipeline) -> None:
+    def _registrar_importancia(self: Self, pipeline: Pipeline) -> None:
         """
         Registra as features que mais influenciaram, em log, CSV e grafico.
 
@@ -132,7 +145,7 @@ class RegistroAvaliacao:
         figura = graficos.figura_importancia_features(importancia)
         self._registrador.registrar_figura(figura, "importancia_features")
 
-    def _registrar_curva_loss(self, resultado: ResultadoTreino) -> None:
+    def _registrar_curva_loss(self: Self, resultado: ResultadoTreino) -> None:
         """
         Registra a loss de treino e de teste a cada iteracao (so boosting).
 
@@ -150,7 +163,7 @@ class RegistroAvaliacao:
         self._registrar_series(treino, teste)
 
     def _registrar_series(
-        self, treino: list[float], teste: list[float]
+        self: Self, treino: list[float], teste: list[float]
     ) -> None:
         """
         Registra as series de loss e o grafico que as compara.
